@@ -1,0 +1,6 @@
+{
+  "name": "CertiChain",
+  "description": "Enterprise blockchain and AI-powered digital credential issuing, IPFS storage, multi-role verification platform with fraud detection.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
