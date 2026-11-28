@@ -13,6 +13,8 @@ interface HeaderNavbarProps {
   setActiveTab: (tab: string) => void;
   openAiChat: () => void;
   openArchitecture: () => void;
+  showAuthModal: boolean;
+  setShowAuthModal: (open: boolean) => void;
 }
 
 export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
@@ -20,6 +22,8 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   setActiveTab,
   openAiChat,
   openArchitecture,
+  showAuthModal,
+  setShowAuthModal,
 }) => {
   const { 
     currentUser, notifications, markNotificationRead, clearAllNotifications, 
@@ -27,7 +31,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   } = useApp();
 
   const [showNotifMenu, setShowNotifMenu] = useState(false);
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDbInspectorModal, setShowDbInspectorModal] = useState(false);
 
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -39,31 +42,44 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
           <div className="flex items-center justify-between h-16">
             
             {/* Logo & Brand - Editorial Minimalist */}
-            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('verify')}>
-              <div className="w-9 h-9 rounded-md bg-stone-900 border border-stone-700 flex items-center justify-center text-emerald-400">
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="flex items-center space-x-3 cursor-pointer text-left shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 rounded"
+            >
+              <div className="w-9 h-9 rounded-md bg-stone-900 border border-stone-700 flex items-center justify-center text-emerald-400 shrink-0">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
               </div>
               <div>
                 <div className="flex items-center space-x-2">
-                  <span className="font-mono font-bold text-lg tracking-tight text-stone-100">
+                  <span className="font-mono font-bold text-lg tracking-tight text-stone-100 whitespace-nowrap">
                     CertiChain
                   </span>
-                  <span className="editorial-tag px-2 py-0.5 text-[9px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-sm">
-                    V2.0 WEB3
-                  </span>
                 </div>
-                <p className="editorial-tag text-[10px] text-stone-400 font-mono hidden sm:block">
-                  VERIFICATION & AI FRAUD ENGINE
+                <p className="editorial-tag text-[10px] text-stone-400 font-mono hidden sm:block whitespace-nowrap">
+                  VERIFICATION &amp; AI FRAUD ENGINE
                 </p>
               </div>
-            </div>
+            </button>
 
             {/* Navigation Links - Editorial Tabs */}
             <nav className="hidden md:flex items-center space-x-1 bg-[#0a0a0a] p-1 rounded-md border border-stone-800">
               <button
+                id="nav-btn-home"
+                onClick={() => setActiveTab('home')}
+                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all whitespace-nowrap shrink-0 ${
+                  activeTab === 'home' 
+                    ? 'bg-stone-800 text-emerald-400 border border-stone-700 font-bold' 
+                    : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
+                }`}
+              >
+                [HOME]
+              </button>
+
+              <button
                 id="nav-btn-verify"
                 onClick={() => setActiveTab('verify')}
-                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all ${
+                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all whitespace-nowrap shrink-0 ${
                   activeTab === 'verify' 
                     ? 'bg-stone-800 text-emerald-400 border border-stone-700 font-bold' 
                     : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
@@ -78,9 +94,10 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                   if (currentUser?.role === 'STUDENT') setActiveTab('student');
                   else if (currentUser?.role === 'INSTITUTION') setActiveTab('institution');
                   else if (currentUser?.role === 'COMPANY') setActiveTab('employer');
-                  else setActiveTab('admin');
+                  else if (currentUser?.role === 'ADMIN') setActiveTab('admin');
+                  else setActiveTab('verify');
                 }}
-                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all ${
+                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all whitespace-nowrap shrink-0 ${
                   ['student', 'institution', 'employer', 'admin'].includes(activeTab)
                     ? 'bg-stone-800 text-emerald-400 border border-stone-700 font-bold'
                     : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
@@ -91,12 +108,13 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                 {currentUser?.role === 'COMPANY' && '[EMPLOYER PORTAL]'}
                 {currentUser?.role === 'ADMIN' && '[GOVERNANCE ADMIN]'}
                 {currentUser?.role === 'PUBLIC_VERIFIER' && '[PUBLIC GUEST PORTAL]'}
+                {!currentUser && '[PORTAL]'}
               </button>
 
               <button
                 id="nav-btn-blockchain"
                 onClick={() => setActiveTab('blockchain')}
-                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all flex items-center space-x-1.5 ${
+                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'blockchain' 
                     ? 'bg-stone-800 text-emerald-400 border border-stone-700 font-bold' 
                     : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
@@ -109,7 +127,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
               <button
                 id="nav-btn-ai-studio"
                 onClick={() => setActiveTab('ai-studio')}
-                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all flex items-center space-x-1.5 ${
+                className={`px-3 py-1.5 rounded text-xs font-mono tracking-wide transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'ai-studio' 
                     ? 'bg-stone-800 text-emerald-400 border border-stone-700 font-bold' 
                     : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
@@ -230,6 +248,69 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
             </div>
 
           </div>
+
+          {/* Mobile Single-Row Scrollable Navigation */}
+          <nav
+            aria-label="Mobile navigation"
+            className="flex md:hidden items-center space-x-1 pb-2.5 overflow-x-auto no-scrollbar"
+          >
+            <button
+              onClick={() => setActiveTab('home')}
+              className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                activeTab === 'home'
+                  ? 'bg-stone-800 text-emerald-400 font-bold'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              [HOME]
+            </button>
+            <button
+              onClick={() => setActiveTab('verify')}
+              className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                activeTab === 'verify'
+                  ? 'bg-stone-800 text-emerald-400 font-bold'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              [VERIFY]
+            </button>
+            <button
+              onClick={() => {
+                if (currentUser?.role === 'STUDENT') setActiveTab('student');
+                else if (currentUser?.role === 'INSTITUTION') setActiveTab('institution');
+                else if (currentUser?.role === 'COMPANY') setActiveTab('employer');
+                else if (currentUser?.role === 'ADMIN') setActiveTab('admin');
+                else setActiveTab('verify');
+              }}
+              className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                ['student', 'institution', 'employer', 'admin'].includes(activeTab)
+                  ? 'bg-stone-800 text-emerald-400 font-bold'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              [PORTAL]
+            </button>
+            <button
+              onClick={() => setActiveTab('blockchain')}
+              className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                activeTab === 'blockchain'
+                  ? 'bg-stone-800 text-emerald-400 font-bold'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              [CONTRACTS]
+            </button>
+            <button
+              onClick={() => setActiveTab('ai-studio')}
+              className={`px-2.5 py-1 rounded text-[11px] font-mono whitespace-nowrap shrink-0 ${
+                activeTab === 'ai-studio'
+                  ? 'bg-stone-800 text-emerald-400 font-bold'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              [AI STUDIO]
+            </button>
+          </nav>
         </div>
       </header>
 

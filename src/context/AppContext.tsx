@@ -27,6 +27,8 @@ interface AppContextType {
   users: User[];
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  pendingVerifyQuery: string;
+  setPendingVerifyQuery: (query: string) => void;
   
   // Auth & Role Methods
   loginUser: (email: string) => Promise<User | null>;
@@ -110,7 +112,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Local state initialized with mockData, updated in real-time via Firestore listeners
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<User | null>(INITIAL_USERS[0]); // Erla Venkatesh (Student)
-  const [activeTab, setActiveTab] = useState<string>('verify');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('verify') || params.get('ref') || params.get('query')) {
+        return 'verify';
+      }
+    }
+    return 'home';
+  });
+  const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string>('');
   
   const [institutions, setInstitutions] = useState<Institution[]>(INITIAL_INSTITUTIONS);
   const [certificates, setCertificates] = useState<Certificate[]>(INITIAL_CERTIFICATES);
@@ -841,6 +852,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       users,
       activeTab,
       setActiveTab,
+      pendingVerifyQuery,
+      setPendingVerifyQuery,
       loginUser,
       registerUser,
       logoutUser,

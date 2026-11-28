@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 
 export const PublicVerify: React.FC = () => {
-  const { verifyCertificateKeyOrHash, certificates, runAiFraudCheck, currentUser } = useApp();
+  const { verifyCertificateKeyOrHash, certificates, runAiFraudCheck, currentUser, pendingVerifyQuery, setPendingVerifyQuery } = useApp();
 
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -26,15 +26,20 @@ export const PublicVerify: React.FC = () => {
   const [showQrModal, setShowQrModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Auto-verify URL parameter if present
+  // Auto-verify URL parameter or landing page handoff query if present
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const refParam = params.get('verify') || params.get('ref') || params.get('query');
     if (refParam) {
       setQuery(refParam);
       handleSearch(refParam);
+    } else if (pendingVerifyQuery) {
+      const q = pendingVerifyQuery;
+      setPendingVerifyQuery('');
+      setQuery(q);
+      handleSearch(q);
     }
-  }, []);
+  }, [pendingVerifyQuery]);
 
   // Quick sample chips for instant demo click
   const sampleKeys = [
