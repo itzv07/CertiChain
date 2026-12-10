@@ -18,6 +18,12 @@ export const InstitutionPortal: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'students' | 'issue' | 'issued-list' | 'corrections' | 'governance'>('students');
   const pendingCorrections = correctionRequests.filter(r => r.status === 'PENDING');
+  const approvedStudents = users.filter(u => u.role === 'STUDENT' && u.accountStatus === 'APPROVED');
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [correctingCert, setCorrectingCert] = useState<Certificate | null>(null);
+  const [correctCgpa, setCorrectCgpa] = useState('');
+  const [correctDegree, setCorrectDegree] = useState('');
+  const [bulkSuccessMsg, setBulkSuccessMsg] = useState<string | null>(null);
 
   // Single Issuance State
   const [formData, setFormData] = useState({
@@ -83,7 +89,7 @@ export const InstitutionPortal: React.FC = () => {
     }
 
     setIsBulkIssuing(false);
-    alert(`Successfully bulk minted ${lines.length} credentials on Ethereum Sepolia!`);
+    setBulkSuccessMsg(`Successfully bulk minted ${lines.length} credentials on Ethereum Sepolia!`);
   };
 
   const myIssuedCerts = certificates.filter(c => 
@@ -277,6 +283,39 @@ export const InstitutionPortal: React.FC = () => {
             )}
 
             <form onSubmit={handleSingleSubmit} className="space-y-4 text-xs">
+              {approvedStudents.length > 0 && (
+                <div className="p-3 rounded bg-[#050505] border border-stone-800 space-y-1.5">
+                  <label className="editorial-tag text-[10px] text-emerald-400 font-mono uppercase block">
+                    Approved Students Eligible for Issuance ({approvedStudents.length})
+                  </label>
+                  <select
+                    onChange={(e) => {
+                      const s = approvedStudents.find(st => st.id === e.target.value);
+                      if (s) {
+                        setFormData(prev => ({
+                          ...prev,
+                          studentName: s.name,
+                          registerNumber: s.registerNumber || prev.registerNumber,
+                          degree: s.degree || prev.degree,
+                          department: s.department || prev.department,
+                          cgpa: s.cgpa || prev.cgpa,
+                          studentWallet: s.walletAddress || prev.studentWallet,
+                        }));
+                      }
+                    }}
+                    defaultValue=""
+                    className="w-full p-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-200 font-mono text-xs"
+                  >
+                    <option value="">-- Select an approved student to auto-fill --</option>
+                    {approvedStudents.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.registerNumber || 'N/A'}) — {s.accountStatus}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="editorial-tag text-[10px] text-stone-400 font-mono uppercase block mb-1">Student Full Name *</label>
@@ -300,6 +339,39 @@ export const InstitutionPortal: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {approvedStudents.length > 0 && (
+                <div className="p-3 rounded bg-[#050505] border border-stone-800 space-y-1.5">
+                  <label className="editorial-tag text-[10px] text-emerald-400 font-mono uppercase block">
+                    Approved Students Eligible for Issuance ({approvedStudents.length})
+                  </label>
+                  <select
+                    onChange={(e) => {
+                      const s = approvedStudents.find(st => st.id === e.target.value);
+                      if (s) {
+                        setFormData(prev => ({
+                          ...prev,
+                          studentName: s.name,
+                          registerNumber: s.registerNumber || prev.registerNumber,
+                          degree: s.degree || prev.degree,
+                          department: s.department || prev.department,
+                          cgpa: s.cgpa || prev.cgpa,
+                          studentWallet: s.walletAddress || prev.studentWallet,
+                        }));
+                      }
+                    }}
+                    defaultValue=""
+                    className="w-full p-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-200 font-mono text-xs"
+                  >
+                    <option value="">-- Select an approved student to auto-fill --</option>
+                    {approvedStudents.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.registerNumber || 'N/A'}) — {s.accountStatus}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -403,9 +475,44 @@ export const InstitutionPortal: React.FC = () => {
             </div>
 
             <p className="text-xs text-stone-400 leading-relaxed font-sans">
-              Mint multiple credentials in a single Merkle Tree batch. CSV Format: <br />
+              Mint multiple credentials in a single Merkle Tree batch. Upload a CSV file or paste rows below: <br />
               <code className="text-emerald-400 font-mono">Name, RollNo, Degree, Dept, Score, Date</code>
             </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex-1 cursor-pointer p-2.5 rounded bg-[#050505] border border-dashed border-stone-700 hover:border-emerald-500/50 text-center text-xs font-mono text-stone-300">
+                <span>[UPLOAD COHORT .CSV FILE]</span>
+                <input
+                  type="file"
+                  accept=".csv,.txt"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                      if (typeof ev.target?.result === 'string') setBulkCsvText(ev.target.result);
+                    };
+                    reader.readAsText(file);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setBulkCsvText(
+                  `Aarav Sharma,2273A39081,BACHELOR OF TECHNOLOGY,Artificial Intelligence & Machine Learning,9.28 / 10.0,2026-04-20\nPriya Nair,2273A39082,BACHELOR OF TECHNOLOGY,Computer Science & Engineering,9.41 / 10.0,2026-04-20`
+                )}
+                className="px-3 py-2.5 rounded bg-stone-900 hover:bg-stone-800 border border-stone-800 text-emerald-400 font-mono text-xs font-bold"
+              >
+                [LOAD SAMPLE CSV]
+              </button>
+            </div>
+
+            {bulkSuccessMsg && (
+              <div className="p-2.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
+                {bulkSuccessMsg}
+              </div>
+            )}
 
             <textarea
               rows={8}
@@ -477,16 +584,44 @@ export const InstitutionPortal: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
                       {cert.status === 'VERIFIED' && (
-                        <button
-                          onClick={() => {
-                            if (confirm(`Are you sure you want to revoke credential ${cert.referenceKey}?`)) {
-                              revokeCertificate(cert.id, 'Administrative Revocation');
-                            }
-                          }}
-                          className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 text-rose-400 border border-stone-800 text-[10px] font-bold transition-all"
-                        >
-                          Revoke
-                        </button>
+                        confirmRevokeId === cert.id ? (
+                          <span className="inline-flex items-center space-x-1">
+                            <button
+                              onClick={() => {
+                                revokeCertificate(cert.id, 'Administrative Revocation');
+                                setConfirmRevokeId(null);
+                              }}
+                              className="px-2 py-1 rounded bg-rose-500 hover:bg-rose-400 text-black text-[10px] font-bold transition-all"
+                            >
+                              Confirm Revoke
+                            </button>
+                            <button
+                              onClick={() => setConfirmRevokeId(null)}
+                              className="px-2 py-1 rounded bg-stone-900 text-stone-400 border border-stone-800 text-[10px]"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center space-x-1.5">
+                            <button
+                              onClick={() => {
+                                setCorrectingCert(cert);
+                                setCorrectCgpa(cert.cgpa);
+                                setCorrectDegree(cert.degree);
+                              }}
+                              className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 text-amber-400 border border-stone-800 text-[10px] font-bold transition-all"
+                            >
+                              Correct
+                            </button>
+                            <button
+                              onClick={() => setConfirmRevokeId(cert.id)}
+                              className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 text-rose-400 border border-stone-800 text-[10px] font-bold transition-all"
+                            >
+                              Revoke
+                            </button>
+                          </span>
+                        )
                       )}
                     </td>
                   </tr>
@@ -494,6 +629,57 @@ export const InstitutionPortal: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          {correctingCert && (
+            <div className="p-4 rounded bg-[#050505] border border-amber-500/40 space-y-3 font-mono text-xs">
+              <p className="font-bold text-amber-400 uppercase">
+                Correct Defective Certificate: {correctingCert.referenceKey} ({correctingCert.studentName})
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={correctDegree}
+                  onChange={(e) => setCorrectDegree(e.target.value)}
+                  placeholder="Corrected Degree"
+                  className="px-3 py-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-100"
+                />
+                <input
+                  type="text"
+                  value={correctCgpa}
+                  onChange={(e) => setCorrectCgpa(e.target.value)}
+                  placeholder="Corrected CGPA"
+                  className="px-3 py-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-100"
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={async () => {
+                    await revokeCertificate(correctingCert.id, 'Defective certificate corrected & replaced');
+                    await issueCertificate({
+                      studentName: correctingCert.studentName,
+                      registerNumber: correctingCert.registerNumber,
+                      degree: correctDegree || correctingCert.degree,
+                      department: correctingCert.department,
+                      cgpa: correctCgpa || correctingCert.cgpa,
+                      issueDate: correctingCert.issueDate,
+                      certificateType: correctingCert.certificateType,
+                      studentWallet: correctingCert.studentWallet,
+                    });
+                    setCorrectingCert(null);
+                  }}
+                  className="px-4 py-2 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold"
+                >
+                  Save Correction &amp; Re-issue
+                </button>
+                <button
+                  onClick={() => setCorrectingCert(null)}
+                  className="px-3 py-2 rounded bg-stone-900 text-stone-400 border border-stone-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

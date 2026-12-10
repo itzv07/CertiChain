@@ -1,0 +1,32 @@
+[
+  {
+    "id": "TC001",
+    "title": "health status response",
+    "description": "Send GET /api/health and verify it returns HTTP 200 with a healthy service status, the expected service name, and a valid ISO timestamp."
+  },
+  {
+    "id": "TC002",
+    "title": "credential assistant chat",
+    "description": "Send POST /api/ai/chat with valid messages and contextData and verify a nonempty assistant reply is returned. Also verify malformed input or a model failure produces the documented error response."
+  },
+  {
+    "id": "TC003",
+    "title": "certificate fraud detection",
+    "description": "Send POST /api/ai/fraud-detect with certificate inputs and an expected record, then verify the response includes fraudProbability, verdict, confidenceScore, findings, visualAnomaliesDetected, and summary. Verify missing inputs or inference failure returns an error without a final fraud verdict."
+  },
+  {
+    "id": "TC004",
+    "title": "certificate image text extraction",
+    "description": "Send POST /api/ai/ocr with a valid base64 certificate image and mimeType and verify the response includes all documented extracted fields and rawText. Verify invalid base64 or an unsupported image format returns an error."
+  },
+  {
+    "id": "TC005",
+    "title": "guest verification rate limit",
+    "description": "Submit POST /api/verify/check-rate-limit for a guestId and verify the initial request is allowed with the documented remaining quota. Repeat requests within the seven-day window and verify quota exhaustion returns HTTP 429 with remaining set to zero, resetAt, and a message."
+  },
+  {
+    "id": "TC006",
+    "title": "certificate metadata ipfs pinning",
+    "description": "Send POST /api/ipfs/pin with valid metadata and a name and verify the response includes a CID, pinned status, provider, and gateway URL. Submit invalid metadata and verify the request is rejected with HTTP 400."
+  }
+]

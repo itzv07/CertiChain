@@ -106,6 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       const newUser = await registerUser({
         name,
         email,
+        password: password || undefined,
         role: selectedRole,
         institutionId: selectedRole === 'STUDENT' ? selectedInstituteId : undefined,
         institutionName: selectedRole === 'STUDENT' ? selectedInstObj?.name : (selectedRole === 'INSTITUTION' ? institutionName : undefined),

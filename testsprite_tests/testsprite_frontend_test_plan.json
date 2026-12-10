@@ -1,0 +1,1190 @@
+[
+  {
+    "id": "TC001",
+    "title": "Verify a known credential from the public portal",
+    "description": "A public user can submit a known reference key and see a verified certificate result.",
+    "category": "Public Credential Verification Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /?verify=REF1774170856412"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the reference key field with REF1774170856412"
+      },
+      {
+        "type": "action",
+        "description": "Submit the verification request"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a verified certificate result is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a Bloom Filter hit is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC002",
+    "title": "Verify an unknown reference key from the public portal",
+    "description": "A public user can submit an unrecorded reference key and see a not found result.",
+    "category": "Public Credential Verification Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /?verify=REF_FAKE_99999999"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the reference key field with REF_FAKE_99999999"
+      },
+      {
+        "type": "action",
+        "description": "Submit the verification request"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a not found result is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a Bloom Filter miss is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC003",
+    "title": "Use the landing page to enter the verification flow",
+    "description": "A visitor can start on the landing page, submit a reference key, and reach the verification result for that record.",
+    "category": "Editorial Landing Page & Instant Verification",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the reference key field with REF1774170856412"
+      },
+      {
+        "type": "action",
+        "description": "Submit the verification request"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a verification result for the requested record is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public verification portal is open"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC004",
+    "title": "Mint a single credential into the registry",
+    "description": "Verify an institution admin can enter certificate details and mint a single credential that appears in the issued registry.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the mint credential flow"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the certificate holder name field with a unique student name"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the certificate title field with a credential name"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the certificate reference field with a unique reference key"
+      },
+      {
+        "type": "action",
+        "description": "Submit the mint credential form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new credential appears in the issued registry"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC005",
+    "title": "Open and close the QR proof modal",
+    "description": "A public user can open the verification proof modal, review the QR proof summary, and close the modal.",
+    "category": "Public Credential Verification Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /?verify=REF1774170856412"
+      },
+      {
+        "type": "action",
+        "description": "Submit the verification request"
+      },
+      {
+        "type": "action",
+        "description": "Open the verification proof modal"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the QR proof summary is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Close the verification proof modal"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the modal is closed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC006",
+    "title": "Verify an uploaded credential document",
+    "description": "A public user can upload a credential document and see extracted credential details with a verification outcome.",
+    "category": "Public Credential Verification Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /?verify=REF1774170856412"
+      },
+      {
+        "type": "action",
+        "description": "Upload a credential document"
+      },
+      {
+        "type": "action",
+        "description": "Wait for document extraction to complete"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify extracted credential details are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a verification status is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC007",
+    "title": "Review a candidate application and verify the credential on-chain",
+    "description": "Verify an employer can open a candidate application, review the credential reference, and confirm the authenticity result after on-chain verification.",
+    "category": "Employer Verification Desk",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Open a candidate application"
+      },
+      {
+        "type": "action",
+        "description": "Review the attached verification reference"
+      },
+      {
+        "type": "action",
+        "description": "Trigger on-chain verification"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an authenticity result is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC008",
+    "title": "Mint a single credential for a student",
+    "description": "An institution admin can mint one credential and see it appear in the credential registry.",
+    "category": "Institution Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the mint credential workflow"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the required credential details"
+      },
+      {
+        "type": "action",
+        "description": "Mint the credential"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the credential is created"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new record appears in the registry"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC009",
+    "title": "Approve a pending student for issuance",
+    "description": "Verify an institution admin can approve a pending student and the student becomes eligible for issuance.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the student approval view"
+      },
+      {
+        "type": "action",
+        "description": "Select a pending student registration"
+      },
+      {
+        "type": "action",
+        "description": "Approve the selected student registration"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the student appears as eligible for issuance"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC010",
+    "title": "Review and verify a candidate application",
+    "description": "An employer can open a candidate application and verify the attached credential on-chain.",
+    "category": "Employer Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Open a candidate application"
+      },
+      {
+        "type": "action",
+        "description": "Verify the attached credential on-chain"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an on-chain verification result is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the candidate application remains visible"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC011",
+    "title": "Share a credential from the student wallet",
+    "description": "A student can review issued credential metadata and open the share flow for a verification link.",
+    "category": "Student Portal & Credential Wallet",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the student portal"
+      },
+      {
+        "type": "action",
+        "description": "Open an issued credential"
+      },
+      {
+        "type": "action",
+        "description": "Review the credential metadata"
+      },
+      {
+        "type": "action",
+        "description": "Open the share flow"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a shareable verification link is available"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the credential hash and IPFS CID are displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC012",
+    "title": "Mint multiple credentials from a cohort upload",
+    "description": "Verify an institution admin can upload a cohort file and mint multiple credentials that are reflected in the issued registry.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the bulk issuance flow"
+      },
+      {
+        "type": "action",
+        "description": "Upload a valid cohort file"
+      },
+      {
+        "type": "action",
+        "description": "Submit the bulk issuance flow"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify multiple new credentials appear in the issued registry"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC013",
+    "title": "Submit a verified job application from the student portal",
+    "description": "A student can complete a job application tied to a verified credential and see the application recorded.",
+    "category": "Student Portal & Credential Wallet",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the student portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the job application flow"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the application details tied to a verified credential"
+      },
+      {
+        "type": "action",
+        "description": "Submit the application"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the application is recorded"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the employer-facing application entry is available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC014",
+    "title": "View authentic certificate fraud analysis",
+    "description": "Verifies that a user can open the fraud studio, run the authentic preset, and see a valid analysis result for an authentic certificate.",
+    "category": "AI Fraud Detection Studio",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the AI fraud studio"
+      },
+      {
+        "type": "action",
+        "description": "Select the authentic certificate preset"
+      },
+      {
+        "type": "action",
+        "description": "Run the analysis"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a fraud analysis result is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the certificate is identified as authentic"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC015",
+    "title": "Run AI fraud detection on a candidate credential",
+    "description": "An employer can run the fraud check on an application and review the authenticity result.",
+    "category": "Employer Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Open a candidate application"
+      },
+      {
+        "type": "action",
+        "description": "Run the AI fraud check"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an authenticity result is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the application review view remains available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC016",
+    "title": "Review credential details in the student wallet",
+    "description": "A student can open an issued credential and inspect the credential hash and IPFS CID.",
+    "category": "Student Portal & Credential Wallet",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the student portal"
+      },
+      {
+        "type": "action",
+        "description": "Open an issued credential"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the credential hash is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the IPFS CID is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC017",
+    "title": "Run an AI fraud check on a candidate record",
+    "description": "Verify an employer can inspect a candidate record, run an AI fraud check, and review the fraud risk summary before continuing the hiring workflow.",
+    "category": "Employer Verification Desk",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Open a candidate record"
+      },
+      {
+        "type": "action",
+        "description": "Trigger an AI fraud check"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a fraud risk summary is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC018",
+    "title": "View tampered certificate fraud analysis",
+    "description": "Verifies that a user can open the fraud studio, run the tampered preset, and see fraud findings flagged for a forged certificate.",
+    "category": "AI Fraud Detection Studio",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the AI fraud studio"
+      },
+      {
+        "type": "action",
+        "description": "Select the tampered certificate preset"
+      },
+      {
+        "type": "action",
+        "description": "Run the analysis"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify fraud findings are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify suspicious or tampered traits are flagged"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC019",
+    "title": "Approve a student before issuing credentials",
+    "description": "An institution admin can approve a student and see the approval reflected in the registry workflow.",
+    "category": "Institution Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the student approval workflow"
+      },
+      {
+        "type": "action",
+        "description": "Approve the student"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the student is approved"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the registry reflects the approval"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC020",
+    "title": "Revoke an issued credential",
+    "description": "Verify an institution admin can open an issued credential and revoke it so the record is marked as revoked.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the issued registry"
+      },
+      {
+        "type": "action",
+        "description": "Select an issued credential"
+      },
+      {
+        "type": "action",
+        "description": "Revoke the selected credential"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the credential is marked as revoked"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC021",
+    "title": "Issue credentials in bulk",
+    "description": "An institution admin can issue multiple credentials in one flow and see the batch recorded.",
+    "category": "Institution Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the bulk issuance workflow"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the batch credential details"
+      },
+      {
+        "type": "action",
+        "description": "Submit the bulk issuance"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the batch issuance is completed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify multiple new records appear in the registry"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC022",
+    "title": "Match a candidate record against a reference key",
+    "description": "Verify an employer can search for a candidate by reference key, open the credential record, and confirm the certificate details match the application.",
+    "category": "Employer Verification Desk",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Search for a candidate by reference key"
+      },
+      {
+        "type": "action",
+        "description": "Open the credential record"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the certificate details are displayed in the record"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC023",
+    "title": "Inspect an uploaded certificate image",
+    "description": "Verifies that a user can provide a certificate image in the fraud studio, run inspection, and receive structured risk findings.",
+    "category": "AI Fraud Detection Studio",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the AI fraud studio"
+      },
+      {
+        "type": "action",
+        "description": "Provide a certificate image for inspection"
+      },
+      {
+        "type": "action",
+        "description": "Run the analysis"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a structured risk report is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify inspection findings are shown"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC024",
+    "title": "Revoke a credential from the registry",
+    "description": "An institution admin can revoke an existing credential and see it shown as revoked.",
+    "category": "Institution Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open an existing credential in the registry"
+      },
+      {
+        "type": "action",
+        "description": "Revoke the credential"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the credential is marked as revoked"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the registry shows the updated status"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC025",
+    "title": "Cast a peer governance vote",
+    "description": "Verify an institution admin can review a pending institution vote and cast a governance vote that is recorded in the workflow.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the peer governance workflow"
+      },
+      {
+        "type": "action",
+        "description": "Select a pending institution vote"
+      },
+      {
+        "type": "action",
+        "description": "Cast a governance vote"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the vote is recorded in the peer approval workflow"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC026",
+    "title": "Correct a registry record",
+    "description": "An institution admin can submit a correction request and see the updated record reflected in the registry.",
+    "category": "Institution Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open an existing registry record"
+      },
+      {
+        "type": "action",
+        "description": "Start a correction request"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the corrected record details"
+      },
+      {
+        "type": "action",
+        "description": "Submit the correction request"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the corrected record is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the registry reflects the correction"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC027",
+    "title": "Approve a pending university request",
+    "description": "Verify a governance admin can approve a pending university request and the institution is added to the trusted group.",
+    "category": "Global Governance Admin",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open pending university requests"
+      },
+      {
+        "type": "action",
+        "description": "Select a pending university request"
+      },
+      {
+        "type": "action",
+        "description": "Approve the selected university"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the institution is added to the trusted group"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC028",
+    "title": "Review live blockchain activity",
+    "description": "Verifies that a user can open the blockchain explorer and inspect the live block height and recent transaction history.",
+    "category": "Smart Contract & Blockchain Explorer",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the blockchain explorer"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify live block height information is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify recent transactions are displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC029",
+    "title": "Approve a pending corporate verifier request",
+    "description": "Verify a governance admin can approve a pending corporate verifier request and the verifier becomes available for governance workflows.",
+    "category": "Global Governance Admin",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open pending corporate verifier requests"
+      },
+      {
+        "type": "action",
+        "description": "Select a pending corporate verifier request"
+      },
+      {
+        "type": "action",
+        "description": "Approve the selected verifier"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the verifier is available for governance workflows"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC030",
+    "title": "Approve a new verifier organization",
+    "description": "A governance admin can approve a submitted university or corporate verifier and see it added to the approved list.",
+    "category": "Governance Admin Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the governance admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the verifier approval queue"
+      },
+      {
+        "type": "action",
+        "description": "Approve a new verifier organization"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the organization is approved"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the approved verifier appears in the list"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC031",
+    "title": "Open the AI assistant and get verification help",
+    "description": "Verifies that a user can open the AI assistant drawer, ask a verification question, and receive a helpful response.",
+    "category": "CertiChain AI Assistant",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the AI assistant drawer"
+      },
+      {
+        "type": "action",
+        "description": "Type a verification question into the assistant"
+      },
+      {
+        "type": "action",
+        "description": "Send the message"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an assistant response is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the response addresses verification help"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC032",
+    "title": "Search audit logs for recent activity",
+    "description": "A governance admin can search the audit log and review immutable activity history.",
+    "category": "Governance Admin Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the governance admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the audit log search view"
+      },
+      {
+        "type": "action",
+        "description": "Search for a recent activity"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify matching audit log entries are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the immutable activity history view is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC033",
+    "title": "Switch between blockchain contract views",
+    "description": "Verifies that a user can open the blockchain explorer, switch contract tabs, and review the selected contract source details.",
+    "category": "Smart Contract & Blockchain Explorer",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the blockchain explorer"
+      },
+      {
+        "type": "action",
+        "description": "Switch between the available contract views"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify smart contract source details are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the selected contract structure is shown"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC034",
+    "title": "Open a role workspace from the landing page",
+    "description": "A visitor can use the landing page navigation to open a role workspace.",
+    "category": "Editorial Landing Page & Instant Verification",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Use the header navigation to open a role workspace"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a role portal is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the landing page overview is no longer the primary view"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC035",
+    "title": "Search audit logs for an immutable activity record",
+    "description": "Verify a governance admin can open analytics and audit logs, search for a record, and review the immutable activity history for that record.",
+    "category": "Global Governance Admin",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open audit logs"
+      },
+      {
+        "type": "action",
+        "description": "Search for a record"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an immutable activity history is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC036",
+    "title": "Continue an AI assistant conversation",
+    "description": "Verifies that a user can follow up in the AI assistant drawer and continue the conversation with a second message.",
+    "category": "CertiChain AI Assistant",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Open the AI assistant drawer"
+      },
+      {
+        "type": "action",
+        "description": "Type a portal guidance question into the assistant"
+      },
+      {
+        "type": "action",
+        "description": "Send the message"
+      },
+      {
+        "type": "action",
+        "description": "Type a follow-up message into the assistant"
+      },
+      {
+        "type": "action",
+        "description": "Send the message"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the conversation contains the follow-up response"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the assistant remains open"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC037",
+    "title": "Inspect live database collections and close the inspector",
+    "description": "Verify a governance admin can open the realtime database inspector, review live collection data, and close the inspector after checking the records.",
+    "category": "Global Governance Admin",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the realtime database inspector"
+      },
+      {
+        "type": "action",
+        "description": "Verify live collection data is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Close the realtime database inspector"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the inspector is closed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC038",
+    "title": "Reject an invalid bulk issuance upload",
+    "description": "Verify an institution admin sees a validation error when attempting bulk issuance with an unsupported or invalid cohort file.",
+    "category": "Institution Issuance & Governance Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the institution portal"
+      },
+      {
+        "type": "action",
+        "description": "Open the bulk issuance flow"
+      },
+      {
+        "type": "action",
+        "description": "Attempt to upload an invalid cohort file"
+      },
+      {
+        "type": "action",
+        "description": "Submit the bulk issuance flow"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a bulk upload validation error is visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC039",
+    "title": "Show a verification request with no matching candidate",
+    "description": "Verify an employer sees an empty result state when searching for a candidate by a reference key that does not match any record.",
+    "category": "Employer Verification Desk",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the employer portal"
+      },
+      {
+        "type": "action",
+        "description": "Search for a candidate by a reference key with no matching record"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an empty result state is visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC040",
+    "title": "Handle an empty audit log search result",
+    "description": "Verify a governance admin sees an empty state when searching audit logs for a term with no matching activity history.",
+    "category": "Global Governance Admin",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to the admin portal"
+      },
+      {
+        "type": "action",
+        "description": "Open audit logs"
+      },
+      {
+        "type": "action",
+        "description": "Search for a non-matching record"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an empty state message is visible"
+      }
+    ],
+    "priority": "Low"
+  }
+]

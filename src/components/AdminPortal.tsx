@@ -10,7 +10,8 @@ export const AdminPortal: React.FC = () => {
   const { 
     currentUser, institutions, adminApproveInstitution, 
     certificates, auditLogs, users, 
-    approveCompanyByAdmin, rejectCompanyByAdmin 
+    approveCompanyByAdmin, rejectCompanyByAdmin,
+    resetDemoPendingData
   } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -27,6 +28,7 @@ export const AdminPortal: React.FC = () => {
   ];
 
   const pendingCompanies = users.filter(u => u.role === 'COMPANY' && u.accountStatus === 'PENDING_ADMIN_APPROVAL');
+  const approvedCompanies = users.filter(u => u.role === 'COMPANY' && u.accountStatus === 'APPROVED');
 
   const filteredAudits = auditLogs.filter(log => {
     return log.details.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -92,16 +94,24 @@ export const AdminPortal: React.FC = () => {
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            const btn = document.getElementById('btn-open-realtime-db');
-            if (btn) btn.click();
-          }}
-          className="px-4 py-2.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition-all flex items-center justify-center space-x-2 shrink-0"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={resetDemoPendingData}
+            className="px-4 py-2.5 rounded bg-stone-900 hover:bg-stone-800 text-amber-400 border border-amber-500/30 font-bold text-xs transition-all shrink-0"
+          >
+            [RESET DEMO PENDING QUEUE]
+          </button>
+          <button
+            onClick={() => {
+              const btn = document.getElementById('btn-open-realtime-db');
+              if (btn) btn.click();
+            }}
+            className="px-4 py-2.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition-all flex items-center justify-center space-x-2 shrink-0"
+          >
           <Database className="w-4 h-4" />
           <span>[OPEN REALTIME DB INSPECTOR]</span>
         </button>
+        </div>
       </section>
       {pendingCompanies.length > 0 && (
         <section className="bg-[#0a0a0a] border border-amber-500/40 rounded-md p-6 space-y-4 shadow-xl font-mono">
@@ -149,6 +159,27 @@ export const AdminPortal: React.FC = () => {
                     <span>REJECT</span>
                   </button>
                 </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {approvedCompanies.length > 0 && (
+        <section className="bg-[#0a0a0a] border border-emerald-500/30 rounded-md p-6 space-y-3 shadow-xl font-mono">
+          <h2 className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+            Approved Corporate Verifiers ({approvedCompanies.length})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {approvedCompanies.map(comp => (
+              <div key={comp.id} className="p-3 rounded bg-[#050505] border border-stone-800 flex items-center justify-between">
+                <div>
+                  <p className="font-bold text-stone-100">{comp.companyName || comp.name}</p>
+                  <p className="text-[10px] text-stone-400">{comp.email}</p>
+                </div>
+                <span className="px-2 py-0.5 text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded">
+                  APPROVED
+                </span>
               </div>
             ))}
           </div>

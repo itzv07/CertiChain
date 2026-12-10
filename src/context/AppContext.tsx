@@ -57,6 +57,7 @@ interface AppContextType {
   isDbConnected: boolean;
   isSeedingDb: boolean;
   seedRealtimeDb: () => Promise<void>;
+  resetDemoPendingData: () => Promise<void>;
   
   institutions: Institution[];
   certificates: Certificate[];
@@ -102,6 +103,8 @@ interface AppContextType {
   voteOnInstitution: (institutionId: string, vote: 'FOR' | 'AGAINST') => Promise<void>;
   adminApproveInstitution: (institutionId: string) => Promise<void>;
   adminApproveCompany: (companyUserId: string) => Promise<void>;
+  approveCompanyByAdmin: (companyUserId: string) => Promise<void>;
+  rejectCompanyByAdmin: (companyUserId: string) => Promise<void>;
   
   verifyCertificateKeyOrHash: (queryStr: string) => Promise<{
     found: boolean;
@@ -208,12 +211,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubUsers = onSnapshot(collection(db, COLLECTIONS.USERS), (snap) => {
       if (!snap.empty) {
         const docs = snap.docs.map(d => ({ ...d.data(), id: d.id })) as User[];
-        setUsers(docs);
+        // Ensure core seeded demo accounts (including ADMIN) remain available if Firestore was seeded earlier
+        const docIds = new Set(docs.map(d => d.id));
+        const merged = [...docs, ...INITIAL_USERS.filter(u => !docIds.has(u.id))];
+        setUsers(merged);
         setIsDbConnected(true);
         // keep current user updated
         setCurrentUser(prev => {
-          if (!prev) return docs[0] || null;
-          const updated = docs.find(u => u.id === prev.id);
+          if (!prev) return merged[0] || null;
+          const updated = merged.find(u => u.id === prev.id);
           return updated || prev;
         });
       }
@@ -222,7 +228,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubInsts = onSnapshot(collection(db, COLLECTIONS.INSTITUTIONS), (snap) => {
       if (!snap.empty) {
         const docs = snap.docs.map(d => ({ ...d.data(), id: d.id })) as Institution[];
-        setInstitutions(docs);
+        const docIds = new Set(docs.map(d => d.id));
+        setInstitutions([...docs, ...INITIAL_INSTITUTIONS.filter(i => !docIds.has(i.id))]);
       }
     }, (err) => console.warn('Insts listener:', err));
 
@@ -308,6 +315,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsSeedingDb(true);
     await seedFirestoreIfEmpty();
     setIsSeedingDb(false);
+  };
+
+  // Restore sample pending student, university, and company records for governance/testing
+  const resetDemoPendingData = async () => {
+    const pendingStudent = INITIAL_USERS.find(u => u.id === 'user_student_2');
+    const pendingCompany = INITIAL_USERS.find(u => u.id === 'user_company_2');
+    const pendingInst = INITIAL_INSTITUTIONS.find(i => i.id === 'inst_vignan_pending');
+
+    if (pendingStudent) {
+      setUsers(prev => prev.map(u => u.id === pendingStudent.id ? pendingStudent : u));
+      await upsertDocument(COLLECTIONS.USERS, pendingStudent);
+    }
+    if (pendingCompany) {
+      setUsers(prev => prev.map(u => u.id === pendingCompany.id ? pendingCompany : u));
+      await upsertDocument(COLLECTIONS.USERS, pendingCompany);
+    }
+    if (pendingInst) {
+      setInstitutions(prev => {
+        const exists = prev.some(i => i.id === pendingInst.id);
+        return exists ? prev.map(i => i.id === pendingInst.id ? pendingInst : i) : [pendingInst, ...prev];
+      });
+      await upsertDocument(COLLECTIONS.INSTITUTIONS, pendingInst);
+    }
   };
 
   const connectWallet = async (): Promise<string | null> => {
@@ -445,9 +475,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         publicKey: publicKeyJwk,
         createdByUserId: userId,
       };
+      setInstitutions(prev => [newInst, ...prev]);
       await upsertDocument(COLLECTIONS.INSTITUTIONS, newInst);
     }
 
+    setUsers(prev => [newUser, ...prev]);
     await upsertDocument(COLLECTIONS.USERS, newUser);
     setCurrentUser(newUser);
 
@@ -461,6 +493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
       category: 'AUTHENTICATION',
     };
+    setAuditLogs(prev => [audit, ...prev]);
     await upsertDocument(COLLECTIONS.AUDIT_LOGS, audit);
 
     return newUser;
@@ -503,6 +536,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const studentDoc = users.find(u => u.id === studentUserId);
     if (!studentDoc) return;
 
+    setUsers(prev => prev.map(u => u.id === studentUserId ? { ...u, accountStatus: 'APPROVED', isAuthorized: true } : u));
+
     await updateDocument(COLLECTIONS.USERS, studentUserId, {
       accountStatus: 'APPROVED',
       isAuthorized: true,
@@ -533,6 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const rejectStudentByInstitute = async (studentUserId: string) => {
+    setUsers(prev => prev.map(u => u.id === studentUserId ? { ...u, accountStatus: 'REJECTED', isAuthorized: false } : u));
     await updateDocument(COLLECTIONS.USERS, studentUserId, {
       accountStatus: 'REJECTED',
       isAuthorized: false,
@@ -576,6 +612,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
+    setInstitutions(prev => prev.map(i => i.id === institutionId ? {
+      ...i,
+      votesFor,
+      votesAgainst,
+      votedBy: updatedVotedBy,
+      status: newStatus,
+    } : i));
+
+    if (newStatus === 'VERIFIED' && inst.createdByUserId) {
+      setUsers(prev => prev.map(u => u.id === inst.createdByUserId ? { ...u, accountStatus: 'APPROVED', isAuthorized: true } : u));
+    } else if (newStatus === 'REJECTED' && inst.createdByUserId) {
+      setUsers(prev => prev.map(u => u.id === inst.createdByUserId ? { ...u, accountStatus: 'REJECTED', isAuthorized: false } : u));
+    }
+
     await updateDocument(COLLECTIONS.INSTITUTIONS, institutionId, {
       votesFor,
       votesAgainst,
@@ -598,6 +648,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const adminApproveInstitution = async (institutionId: string) => {
     const inst = institutions.find(i => i.id === institutionId);
     if (!inst) return;
+
+    setInstitutions(prev => prev.map(i => i.id === institutionId ? { ...i, status: 'VERIFIED', votesFor: i.totalVoters } : i));
+    if (inst.createdByUserId) {
+      setUsers(prev => prev.map(u => u.id === inst.createdByUserId ? { ...u, accountStatus: 'APPROVED', isAuthorized: true } : u));
+    }
 
     await updateDocument(COLLECTIONS.INSTITUTIONS, institutionId, {
       status: 'VERIFIED',
@@ -624,6 +679,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const adminApproveCompany = async (companyUserId: string) => {
+    setUsers(prev => prev.map(u => u.id === companyUserId ? { ...u, accountStatus: 'APPROVED', isAuthorized: true } : u));
     await updateDocument(COLLECTIONS.USERS, companyUserId, {
       accountStatus: 'APPROVED',
       isAuthorized: true,
@@ -638,6 +694,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
       category: 'GOVERNANCE',
     };
+    setAuditLogs(prev => [audit, ...prev]);
+    await upsertDocument(COLLECTIONS.AUDIT_LOGS, audit);
+  };
+
+  const rejectCompanyByAdmin = async (companyUserId: string) => {
+    setUsers(prev => prev.map(u => u.id === companyUserId ? { ...u, accountStatus: 'REJECTED', isAuthorized: false } : u));
+    await updateDocument(COLLECTIONS.USERS, companyUserId, {
+      accountStatus: 'REJECTED',
+      isAuthorized: false,
+    });
+
+    const audit: AuditLog = {
+      id: `audit_${Date.now()}`,
+      actor: 'CertiChain Global Admin',
+      role: 'ADMIN',
+      action: 'ADMIN_REJECT_COMPANY_VERIFIER',
+      details: `Rejected company verifier account ${companyUserId}.`,
+      timestamp: new Date().toISOString(),
+      category: 'GOVERNANCE',
+    };
+    setAuditLogs(prev => [audit, ...prev]);
     await upsertDocument(COLLECTIONS.AUDIT_LOGS, audit);
   };
 
@@ -653,7 +730,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     certificateType: 'Degree' | 'Diploma' | 'Transcript' | 'Professional Certification';
     studentWallet?: string;
   }): Promise<Certificate> => {
-    const refKey = `REF${Date.now()}`;
+    const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const refKey = `REF${uniqueSuffix.toUpperCase()}`;
     const instId = currentUser?.institutionId || 'inst_pbrvits';
     const instName = currentUser?.institutionName || 'PBR Visvodaya Institute of Technology & Science';
     const rawDataString = `${certData.studentName}|${certData.registerNumber}|${certData.degree}|${certData.department}|${certData.cgpa}|${certData.issueDate}|${instName}`;
@@ -731,7 +809,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const newCert: Certificate = {
-      id: `cert_${Date.now()}`,
+      id: `cert_${uniqueSuffix}`,
       referenceKey: refKey,
       studentId: matchingStudent?.id || 'user_student_1',
       studentName: certData.studentName,
@@ -764,6 +842,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     bloomFilter.add(ipfsCid);
     bloomFilter.add(certData.registerNumber);
 
+    setCertificates(prev => [newCert, ...prev]);
     await upsertDocument(COLLECTIONS.CERTIFICATES, newCert);
 
     // Record Blockchain Transaction
@@ -779,11 +858,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       status: 'CONFIRMED',
       payloadSummary: `Minted ${certData.degree} for ${certData.studentName} (${certData.registerNumber})`,
     };
+    setTransactions(prev => [newTx, ...prev]);
     await upsertDocument(COLLECTIONS.TRANSACTIONS, newTx);
 
     // Record Audit Log
     const audit: AuditLog = {
-      id: `audit_${Date.now()}`,
+      id: `audit_${uniqueSuffix}`,
       actor: instName,
       role: 'INSTITUTION',
       action: 'MINT_CERTIFICATE',
@@ -792,12 +872,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       txHash,
       category: 'ISSUANCE',
     };
+    setAuditLogs(prev => [audit, ...prev]);
     await upsertDocument(COLLECTIONS.AUDIT_LOGS, audit);
 
     return newCert;
   };
 
   const revokeCertificate = async (certificateId: string, reason: string) => {
+    setCertificates(prev => prev.map(c => c.id === certificateId ? { ...c, status: 'REVOKED', revocationReason: reason } : c));
     await updateDocument(COLLECTIONS.CERTIFICATES, certificateId, {
       status: 'REVOKED',
       revocationReason: reason,
@@ -812,6 +894,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
       category: 'ISSUANCE',
     };
+    setAuditLogs(prev => [audit, ...prev]);
     await upsertDocument(COLLECTIONS.AUDIT_LOGS, audit);
   };
 
@@ -838,6 +921,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
 
+    setCorrectionRequests(prev => [reqDoc, ...prev]);
     await upsertDocument(COLLECTIONS.CORRECTION_REQUESTS, reqDoc);
 
     await upsertDocument(COLLECTIONS.AUDIT_LOGS, {
@@ -878,6 +962,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentWallet: oldCert.studentWallet,
     });
 
+    setCertificates(prev => prev.map(c => {
+      if (c.id === newCert.id) return { ...c, replacesCertificateId: oldCert.id };
+      if (c.id === oldCert.id) return { ...c, status: 'REVOKED', replacedByCertificateId: newCert.id, revocationReason: `Defective certificate corrected: ${reqDoc.reason}` };
+      return c;
+    }));
+    setCorrectionRequests(prev => prev.map(r => r.id === requestId ? {
+      ...r,
+      status: 'APPROVED',
+      resolvedAt: new Date().toISOString(),
+      replacementCertificateId: newCert.id,
+      replacementReferenceKey: newCert.referenceKey,
+    } : r));
+
     await updateDocument(COLLECTIONS.CERTIFICATES, newCert.id, {
       replacesCertificateId: oldCert.id,
     });
@@ -908,6 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const rejectCertificateCorrection = async (requestId: string, reason: string) => {
+    setCorrectionRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: 'REJECTED', resolvedAt: new Date().toISOString() } : r));
     await updateDocument(COLLECTIONS.CORRECTION_REQUESTS, requestId, {
       status: 'REJECTED',
       resolvedAt: new Date().toISOString(),
@@ -1091,6 +1189,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationResult: 'PENDING',
     };
 
+    setApplications(prev => [newApp, ...prev]);
     await upsertDocument(COLLECTIONS.APPLICATIONS, newApp);
 
     // Notification
@@ -1115,6 +1214,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cert = certificates.find(c => c.referenceKey === applicationDoc.referenceKey || c.id === applicationDoc.certificateId);
 
     const isValid = cert && cert.status === 'VERIFIED';
+
+    setApplications(prev => prev.map(a => a.id === appId ? {
+      ...a,
+      status: isValid ? 'VERIFIED' : 'REJECTED',
+      verificationResult: isValid ? 'VALID CERTIFICATE' : 'TAMPERED',
+      notes: isValid ? `Verified SHA-256 match on block #${cert.blockNumber}` : 'Certificate hash mismatch or revoked',
+    } : a));
 
     await updateDocument(COLLECTIONS.APPLICATIONS, appId, {
       status: isValid ? 'VERIFIED' : 'REJECTED',
@@ -1280,6 +1386,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isDbConnected,
       isSeedingDb,
       seedRealtimeDb,
+      resetDemoPendingData,
       institutions,
       certificates,
       correctionRequests,
@@ -1300,6 +1407,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       voteOnInstitution,
       adminApproveInstitution,
       adminApproveCompany,
+      approveCompanyByAdmin: adminApproveCompany,
+      rejectCompanyByAdmin,
       verifyCertificateKeyOrHash,
       applyForJob,
       verifyCandidateApplication,

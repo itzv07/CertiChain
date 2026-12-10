@@ -42,6 +42,9 @@ app.get('/api/health', (req, res) => {
 app.post('/api/ai/chat', async (req, res) => {
   try {
     const { messages, contextData } = req.body;
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({ error: 'Invalid request: messages must be a non-empty array' });
+    }
     const ai = getGeminiClient();
 
     const systemInstruction = `You are CertiChain AI Assistant, an expert in blockchain credential verification, cryptographic hashing (SHA-256, Merkle Trees), Bloom Filter search optimization, IPFS decentralized storage, and document fraud detection.
@@ -94,6 +97,9 @@ Provide concise, authoritative, professional, and helpful responses to students,
 app.post('/api/ai/fraud-detect', async (req, res) => {
   try {
     const { imageBase64, mimeType, certificateText, expectedRecord } = req.body;
+    if (!imageBase64 && !certificateText) {
+      return res.status(400).json({ error: 'Invalid request: provide imageBase64 or certificateText' });
+    }
     const ai = getGeminiClient();
 
     const prompt = `Analyze this digital credential / academic certificate for potential fraud, tampering, or authenticity anomalies.
@@ -172,6 +178,9 @@ Return your analysis strictly in JSON format with this structure:
 app.post('/api/ai/ocr', async (req, res) => {
   try {
     const { imageBase64, mimeType } = req.body;
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return res.status(400).json({ error: 'Invalid request: imageBase64 is required' });
+    }
     const ai = getGeminiClient();
 
     const prompt = `Perform OCR on this certificate image and extract key academic fields:
@@ -204,7 +213,17 @@ Return strictly JSON with keys: studentName, registerNumber, institutionName, de
     });
 
     const parsed = JSON.parse(response.text || '{}');
-    res.json(parsed);
+    res.json({
+      studentName: typeof parsed.studentName === 'string' ? parsed.studentName : '',
+      registerNumber: typeof parsed.registerNumber === 'string' ? parsed.registerNumber : '',
+      institutionName: typeof parsed.institutionName === 'string' ? parsed.institutionName : '',
+      degree: typeof parsed.degree === 'string' ? parsed.degree : '',
+      department: typeof parsed.department === 'string' ? parsed.department : '',
+      cgpa: typeof parsed.cgpa === 'string' ? parsed.cgpa : '',
+      issueDate: typeof parsed.issueDate === 'string' ? parsed.issueDate : '',
+      referenceKey: typeof parsed.referenceKey === 'string' ? parsed.referenceKey : '',
+      rawText: typeof parsed.rawText === 'string' ? parsed.rawText : '',
+    });
   } catch (error: any) {
     console.error('Error in /api/ai/ocr:', error);
     res.status(500).json({
@@ -239,8 +258,8 @@ app.post('/api/verify/check-rate-limit', (req, res) => {
 app.post('/api/ipfs/pin', async (req, res) => {
   try {
     const { metadata, name } = req.body;
-    if (!metadata) {
-      return res.status(400).json({ error: 'Missing certificate metadata payload' });
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || Object.keys(metadata).length === 0) {
+      return res.status(400).json({ error: 'Invalid certificate metadata payload: must be a non-empty object' });
     }
 
     const filebaseToken = process.env.FILEBASE_IPFS_RPC_TOKEN;

@@ -10,18 +10,24 @@ export const EmployerPortal: React.FC = () => {
   const { currentUser, applications, certificates, runAiFraudCheck, verifyCertificateKeyOrHash } = useApp();
 
   const [selectedApp, setSelectedApp] = useState<CandidateApplication | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<{
     cert?: any;
     aiReport?: FraudAnalysisResult;
   } | null>(null);
 
-  // Filter candidate applications for current company
-  const companyApps = applications.filter(a => 
-    a.companyName?.toLowerCase().includes(currentUser?.companyName?.toLowerCase() || '') ||
-    a.companyId === currentUser?.id ||
-    true // Fallback so demo recruiters see submitted candidate applications
-  );
+  // Filter candidate applications for current company + search by reference key or student name
+  const companyApps = applications.filter(a => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      a.referenceKey.toLowerCase().includes(q) ||
+      a.studentName.toLowerCase().includes(q) ||
+      a.registerNumber.toLowerCase().includes(q) ||
+      a.jobPosition.toLowerCase().includes(q)
+    );
+  });
 
   const activeApp = selectedApp || companyApps[0] || applications[0];
 
@@ -101,9 +107,18 @@ export const EmployerPortal: React.FC = () => {
         
         {/* Applications List Table */}
         <div className="lg:col-span-2 bg-[#0a0a0a] border border-stone-800 rounded-md p-6 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between pb-4 border-b border-stone-800">
-            <h2 className="text-xs font-mono font-bold text-stone-200 uppercase tracking-wider">Candidate Credential Applications</h2>
-            <span className="editorial-tag text-[10px] font-mono text-stone-500">{companyApps.length} Applicants</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-800">
+            <div className="flex items-center space-x-2">
+              <h2 className="text-xs font-mono font-bold text-stone-200 uppercase tracking-wider">Candidate Credential Applications</h2>
+              <span className="editorial-tag text-[10px] font-mono text-stone-500">{companyApps.length} Applicants</span>
+            </div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by Reference Key (REF...) or name"
+              className="px-3 py-1.5 rounded bg-[#050505] border border-stone-800 text-stone-200 font-mono text-xs focus:outline-none focus:border-emerald-500 w-full sm:w-64"
+            />
           </div>
 
           <div className="space-y-3 font-mono">

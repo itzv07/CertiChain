@@ -183,6 +183,22 @@ export const INITIAL_INSTITUTIONS: Institution[] = [
     joinedDate: '2026-07-20',
     certificatesIssuedCount: 0,
   },
+  {
+    id: 'inst_vignan_pending',
+    name: 'Vignan Institute of Technology & Science',
+    code: 'VITS-HYD-2026',
+    category: 'University',
+    email: 'registrar@vignanits.ac.in',
+    walletAddress: '0x6A22F109C7ab88b098defB751B7401B5f6d8911E',
+    status: 'PENDING',
+    votesFor: 1,
+    votesAgainst: 0,
+    totalVoters: 3,
+    votedBy: ['inst_mit'],
+    accreditationNo: 'NAAC-A-VITS-2026',
+    joinedDate: '2026-08-01',
+    certificatesIssuedCount: 0,
+  },
 ];
 
 export const INITIAL_CERTIFICATES: Certificate[] = [
