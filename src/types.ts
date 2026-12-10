@@ -62,6 +62,7 @@ export interface Institution {
   joinedDate: string;
   certificatesIssuedCount: number;
   logoUrl?: string;
+  publicKey?: string;
   createdByUserId?: string;
 }
 
@@ -97,6 +98,35 @@ export interface Certificate {
   lastVerifiedAt?: string;
   qrCodeUrl?: string;
   digitalSignature: string;
+  issuerPublicKey?: string;
+  signatureAlgorithm?: 'ECDSA_SECP256K1' | 'RSA_PSS_SHA256' | 'ECDSA_P256_SHA256';
+  replacesCertificateId?: string;
+  replacedByCertificateId?: string;
+  revocationReason?: string;
+  isOnChainVerified?: boolean;
+}
+
+export interface CorrectionRequest {
+  id: string;
+  certificateId: string;
+  referenceKey: string;
+  studentId: string;
+  studentName: string;
+  registerNumber: string;
+  institutionId: string;
+  reason: string;
+  requestedChanges: {
+    studentName?: string;
+    degree?: string;
+    department?: string;
+    cgpa?: string;
+    issueDate?: string;
+  };
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt: string;
+  resolvedAt?: string;
+  replacementCertificateId?: string;
+  replacementReferenceKey?: string;
 }
 
 export interface VerificationLog {

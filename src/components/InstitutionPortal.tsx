@@ -11,10 +11,13 @@ export const InstitutionPortal: React.FC = () => {
   const { 
     currentUser, certificates, issueCertificate, revokeCertificate, 
     institutions, voteOnInstitution, users, 
-    approveStudentByInstitute, rejectStudentByInstitute 
+    approveStudentByInstitute, rejectStudentByInstitute,
+    correctionRequests, correctDefectiveCertificate, rejectCertificateCorrection,
+    connectedWallet, connectWallet
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'students' | 'issue' | 'issued-list' | 'governance'>('students');
+  const [activeTab, setActiveTab] = useState<'students' | 'issue' | 'issued-list' | 'corrections' | 'governance'>('students');
+  const pendingCorrections = correctionRequests.filter(r => r.status === 'PENDING');
 
   // Single Issuance State
   const [formData, setFormData] = useState({
@@ -113,8 +116,14 @@ export const InstitutionPortal: React.FC = () => {
               Accreditation: <span className="text-stone-200">NAAC A+ Autonomous • JNTUA</span>
             </p>
             <p className="editorial-tag text-[10px] font-mono text-stone-500 mt-1 truncate max-w-sm">
-              Issuer Wallet: {currentUser?.walletAddress}
+              Issuer Wallet: {connectedWallet || currentUser?.walletAddress}
             </p>
+            <button
+              onClick={connectWallet}
+              className="mt-2 px-3 py-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-bold transition-all"
+            >
+              {connectedWallet ? `METAMASK CONNECTED (${connectedWallet.slice(0, 6)}...${connectedWallet.slice(-4)})` : 'CONNECT METAMASK (SEPOLIA)'}
+            </button>
           </div>
         </div>
 
@@ -152,6 +161,17 @@ export const InstitutionPortal: React.FC = () => {
             }`}
           >
             [REGISTRY ({myIssuedCerts.length})]
+          </button>
+
+          <button
+            onClick={() => setActiveTab('corrections')}
+            className={`px-3.5 py-2 rounded text-xs font-bold transition-all ${
+              activeTab === 'corrections'
+                ? 'bg-stone-800 text-amber-400 border border-stone-700'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            [CORRECTIONS ({pendingCorrections.length})]
           </button>
 
           <button
@@ -474,6 +494,52 @@ export const InstitutionPortal: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* Tab 2.5: Defective Certificate Correction Queue (Section III-F) */}
+      {activeTab === 'corrections' && (
+        <section className="bg-[#0a0a0a] border border-stone-800 rounded-md p-6 sm:p-8 space-y-6 shadow-xl">
+          <div className="pb-4 border-b border-stone-800 font-mono">
+            <h2 className="text-sm font-bold text-stone-100 uppercase tracking-wider">
+              Defective Certificate Correction Requests (IEEE Section III-F)
+            </h2>
+            <p className="text-xs text-stone-400 mt-1">
+              Verifies old certificate in Bloom Filter & blockchain, marks old hash defective, and issues corrected replacement.
+            </p>
+          </div>
+          {pendingCorrections.length === 0 ? (
+            <p className="text-xs font-mono text-stone-500 py-8 text-center">No pending certificate correction requests.</p>
+          ) : (
+            <div className="space-y-3">
+              {pendingCorrections.map(req => (
+                <div key={req.id} className="p-4 rounded bg-[#050505] border border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+                  <div className="space-y-1">
+                    <p className="font-bold text-stone-100">{req.studentName} ({req.registerNumber}) — Ref: {req.referenceKey}</p>
+                    <p className="text-amber-400">Reason: {req.reason}</p>
+                    <p className="text-stone-400 text-[11px]">
+                      Requested: {req.requestedChanges.cgpa ? `CGPA → ${req.requestedChanges.cgpa} ` : ''}
+                      {req.requestedChanges.degree ? `Degree → ${req.requestedChanges.degree}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => correctDefectiveCertificate(req.id)}
+                      className="px-3 py-2 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold"
+                    >
+                      Approve &amp; Re-issue
+                    </button>
+                    <button
+                      onClick={() => rejectCertificateCorrection(req.id, 'Rejected by registrar')}
+                      className="px-3 py-2 rounded bg-stone-900 hover:bg-stone-800 text-rose-400 border border-stone-800 font-bold"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

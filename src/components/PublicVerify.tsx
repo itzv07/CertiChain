@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 
 export const PublicVerify: React.FC = () => {
-  const { verifyCertificateKeyOrHash, certificates, runAiFraudCheck, currentUser, pendingVerifyQuery, setPendingVerifyQuery } = useApp();
+  const { verifyCertificateKeyOrHash, certificates, runAiFraudCheck, runAiOcr, currentUser, pendingVerifyQuery, setPendingVerifyQuery } = useApp();
 
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -79,27 +79,40 @@ export const PublicVerify: React.FC = () => {
     const reader = new FileReader();
     reader.onload = async (e) => {
       const base64 = e.target?.result as string;
+      const mimeType = file.type || 'image/png';
       setIsSearching(true);
       setIsAnalyzingAi(true);
+      setAiReport(null);
 
-      // Attempt AI OCR & Fraud detection
-      const aiRes = await runAiFraudCheck({
-        imageBase64: base64,
-        mimeType: file.type || 'image/png',
-      });
+      try {
+        // Step 1: Real Gemini Vision OCR Extraction
+        const ocr = await runAiOcr(base64, mimeType).catch(() => ({} as any));
+        const lookupKey = ocr.referenceKey || ocr.registerNumber || '';
 
-      setAiReport(aiRes);
-      setIsAnalyzingAi(false);
+        const matched = certificates.find(c =>
+          (ocr.referenceKey && c.referenceKey.toLowerCase() === ocr.referenceKey.toLowerCase()) ||
+          (ocr.registerNumber && c.registerNumber.toLowerCase() === ocr.registerNumber.toLowerCase()) ||
+          (ocr.studentName && c.studentName.toLowerCase() === ocr.studentName.toLowerCase())
+        );
 
-      // Search by extracted register or name or default sample
-      const matched = certificates.find(c => 
-        c.studentName.toLowerCase().includes(file.name.toLowerCase().replace('.pdf','')) ||
-        (aiRes.ocrExtractedName && c.studentName.toLowerCase().includes(aiRes.ocrExtractedName.toLowerCase()))
-      ) || certificates[0];
+        // Step 2: Real Gemini Vision Forensic Fraud Check against expected on-chain record
+        const aiRes = await runAiFraudCheck({
+          imageBase64: base64,
+          mimeType,
+          certificateText: ocr.rawText || JSON.stringify(ocr),
+          expectedRecord: matched || null,
+        });
+        setAiReport(aiRes);
 
-      const res = await verifyCertificateKeyOrHash(matched.referenceKey);
-      setSearchResult(res);
-      setIsSearching(false);
+        // Step 3: Verify extracted key/hash through Bloom Filter & Blockchain
+        const queryToVerify = matched?.referenceKey || lookupKey || `UNREGISTERED_${file.name}`;
+        setQuery(queryToVerify);
+        const res = await verifyCertificateKeyOrHash(queryToVerify);
+        setSearchResult(res);
+      } finally {
+        setIsAnalyzingAi(false);
+        setIsSearching(false);
+      }
     };
     reader.readAsDataURL(file);
   };

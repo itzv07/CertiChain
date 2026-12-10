@@ -7,13 +7,18 @@ import {
 } from 'lucide-react';
 
 export const StudentPortal: React.FC = () => {
-  const { currentUser, certificates, applyForJob, applications, users } = useApp();
+  const { currentUser, certificates, applyForJob, applications, users, requestCertificateCorrection, correctionRequests } = useApp();
 
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState('user_company_1');
   const [jobPosition, setJobPosition] = useState('Senior AI/ML & Blockchain Engineer');
   const [isApplying, setIsAnalyzing] = useState(false);
   const [appSuccessMessage, setAppSuccessMessage] = useState('');
+  const [showCorrectionForm, setShowCorrectionForm] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionCgpa, setCorrectionCgpa] = useState('');
+  const [correctionDegree, setCorrectionDegree] = useState('');
+  const [correctionMsg, setCorrectionMsg] = useState('');
 
   // Filter certificates issued to current student
   const studentCerts = certificates.filter(c => 
@@ -230,7 +235,97 @@ export const StudentPortal: React.FC = () => {
                   <Share2 className="w-4 h-4 text-emerald-400" />
                   <span>[SHARE VERIFICATION URL]</span>
                 </button>
+
+                {activeCert.status === 'VERIFIED' && (
+                  <button
+                    onClick={() => {
+                      setCorrectionCgpa(activeCert.cgpa);
+                      setCorrectionDegree(activeCert.degree);
+                      setShowCorrectionForm(!showCorrectionForm);
+                    }}
+                    className="px-4 py-2.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 flex items-center space-x-2 border border-amber-500/30"
+                  >
+                    <AlertCircle className="w-4 h-4" />
+                    <span>[REQUEST CORRECTION]</span>
+                  </button>
+                )}
               </div>
+
+              {showCorrectionForm && (
+                <div className="p-4 rounded bg-[#050505] border border-amber-500/40 space-y-3 text-xs font-mono">
+                  <p className="font-bold text-amber-400 uppercase">Defective Certificate Correction Request (Section III-F)</p>
+                  <input
+                    type="text"
+                    value={correctionReason}
+                    onChange={(e) => setCorrectionReason(e.target.value)}
+                    placeholder="Reason (e.g., Typo in CGPA or Degree title)"
+                    className="w-full px-3 py-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-100"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={correctionCgpa}
+                      onChange={(e) => setCorrectionCgpa(e.target.value)}
+                      placeholder="Corrected CGPA"
+                      className="px-3 py-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-100"
+                    />
+                    <input
+                      type="text"
+                      value={correctionDegree}
+                      onChange={(e) => setCorrectionDegree(e.target.value)}
+                      placeholder="Corrected Degree"
+                      className="px-3 py-2 rounded bg-[#0a0a0a] border border-stone-800 text-stone-100"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={async () => {
+                        if (!correctionReason.trim()) return;
+                        await requestCertificateCorrection({
+                          certificateId: activeCert.id,
+                          reason: correctionReason,
+                          requestedChanges: {
+                            cgpa: correctionCgpa || undefined,
+                            degree: correctionDegree || undefined,
+                          },
+                        });
+                        setCorrectionMsg('Correction request submitted to issuing university!');
+                        setCorrectionReason('');
+                        setShowCorrectionForm(false);
+                      }}
+                      className="px-4 py-2 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold"
+                    >
+                      Submit Request
+                    </button>
+                    <button
+                      onClick={() => setShowCorrectionForm(false)}
+                      className="px-3 py-2 rounded bg-stone-900 text-stone-400 border border-stone-800"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {correctionMsg && (
+                <div className="p-3 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
+                  {correctionMsg}
+                </div>
+              )}
+
+              {correctionRequests.filter(r => r.certificateId === activeCert.id).length > 0 && (
+                <div className="p-3 rounded bg-stone-900/60 border border-stone-800 text-xs font-mono space-y-1">
+                  <p className="text-stone-400 uppercase text-[10px]">Correction History</p>
+                  {correctionRequests.filter(r => r.certificateId === activeCert.id).map(req => (
+                    <div key={req.id} className="flex items-center justify-between text-stone-300">
+                      <span>{req.reason}</span>
+                      <span className={req.status === 'APPROVED' ? 'text-emerald-400' : req.status === 'REJECTED' ? 'text-rose-400' : 'text-amber-400'}>
+                        {req.status} {req.replacementReferenceKey ? `→ ${req.replacementReferenceKey}` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
             </div>
           )}

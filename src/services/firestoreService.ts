@@ -25,6 +25,7 @@ export const COLLECTIONS = {
   USERS: 'users',
   INSTITUTIONS: 'institutions',
   CERTIFICATES: 'certificates',
+  CORRECTION_REQUESTS: 'correctionRequests',
   VERIFICATION_LOGS: 'verificationLogs',
   AUDIT_LOGS: 'auditLogs',
   TRANSACTIONS: 'transactions',

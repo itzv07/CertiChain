@@ -13,7 +13,7 @@ interface AuthModalProps {
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const { 
-    currentUser, users, loginUser, registerUser, logoutUser, 
+    currentUser, users, loginUser, loginWithGoogle, registerUser, logoutUser, 
     setCurrentUserById, institutions 
   } = useApp();
 
@@ -61,7 +61,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     setIsLoading(true);
 
     try {
-      const user = await loginUser(email);
+      const user = await loginUser(email, password);
       if (user) {
         setSuccessMsg(`Welcome back, ${user.name}! Authenticated as ${user.role}.`);
         setTimeout(() => {
@@ -237,6 +237,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
           {mode === 'LOGIN' ? (
             <div>
+              {/* Firebase Google Sign-In */}
+              <div className="mb-4">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setErrorMsg('');
+                    setIsLoading(true);
+                    try {
+                      const u = await loginWithGoogle();
+                      if (u) {
+                        setSuccessMsg(`Signed in via Google as ${u.name}`);
+                        setTimeout(() => { setIsLoading(false); onClose(); }, 700);
+                      } else {
+                        setIsLoading(false);
+                      }
+                    } catch (err: any) {
+                      setIsLoading(false);
+                      setErrorMsg(err.message || 'Google sign-in failed.');
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-100 text-xs font-mono font-bold transition-all flex items-center justify-center space-x-2"
+                >
+                  <span>[SIGN IN WITH GOOGLE (FIREBASE AUTH)]</span>
+                </button>
+              </div>
+
               {/* Quick Preset Accounts Selector for fast demo */}
               <div className="mb-6 p-3 rounded bg-stone-900/60 border border-stone-800">
                 <p className="text-[11px] font-mono text-stone-400 mb-2 uppercase">Quick Switch Existing Test Accounts:</p>

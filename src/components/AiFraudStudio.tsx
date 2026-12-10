@@ -34,32 +34,28 @@ Seal: Photoshop copy pasted vector.`;
 
     const result = await runAiFraudCheck({
       certificateText: certText,
-      expectedRecord: isFake ? { ...expected, cgpa: '9.45 / 10.0', institutionName: 'PBR Visvodaya Institute' } : expected,
+      expectedRecord: expected,
     });
 
-    if (isFake) {
-      setReport({
-        fraudProbability: 98,
-        verdict: 'TAMPERED_FORGERY',
-        confidenceScore: 99,
-        ocrExtractedName: 'Erla Venkatesh',
-        ocrExtractedDegree: 'BACHELOR OF TECHNOLOGY',
-        ocrExtractedCgpa: '10.00 / 10.0 (Mismatched)',
-        ocrExtractedIssuer: 'Fake Oxford College (Mismatched)',
-        findings: [
-          'Grade score 10.00 / 10.0 deviates from master blockchain record 9.45 / 10.0.',
-          'Issuing authority "Fake Oxford College" does not match registered university ID.',
-          'Digital Signature ECDSA key mismatch detected on font layer.',
-          'Visual layout structure shows 98% forgery likelihood.',
-        ],
-        visualAnomaliesDetected: true,
-        summary: 'CRITICAL SECURITY ALERT: High probability fake certificate (98%). Cryptographic SHA-256 hash failed on-chain match.',
-      });
-    } else {
-      setReport(result);
-    }
-
+    setReport(result);
     setIsScanning(false);
+  };
+
+  const handleCustomUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64 = e.target?.result as string;
+      setIsScanning(true);
+      setReport(null);
+      const result = await runAiFraudCheck({
+        imageBase64: base64,
+        mimeType: file.type || 'image/png',
+        expectedRecord: certificates[0],
+      });
+      setReport(result);
+      setIsScanning(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -82,6 +78,21 @@ Seal: Photoshop copy pasted vector.`;
               Deep Neural OCR & Font/Layout Micro-Structure Tampering Analysis Engine
             </p>
           </div>
+        </div>
+        <div className="pt-2 border-t border-stone-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono">
+          <span className="text-[11px] text-stone-400">
+            Or upload a real certificate image/PDF to run live Gemini Vision forensic analysis:
+          </span>
+          <label className="cursor-pointer px-4 py-2 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center space-x-2 transition-all">
+            <Upload className="w-3.5 h-3.5" />
+            <span>UPLOAD CERTIFICATE FOR FORENSIC SCAN</span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && handleCustomUpload(e.target.files[0])}
+            />
+          </label>
         </div>
       </section>
 
@@ -132,6 +143,21 @@ Seal: Photoshop copy pasted vector.`;
               Simulates a altered PDF with bumped CGPA (10.0) and altered issuer name. AI Vision detects font layer mismatch and grade tampering instantly.
             </p>
           </div>
+        </div>
+        <div className="pt-2 border-t border-stone-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono">
+          <span className="text-[11px] text-stone-400">
+            Or upload a real certificate image/PDF to run live Gemini Vision forensic analysis:
+          </span>
+          <label className="cursor-pointer px-4 py-2 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center space-x-2 transition-all">
+            <Upload className="w-3.5 h-3.5" />
+            <span>UPLOAD CERTIFICATE FOR FORENSIC SCAN</span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && handleCustomUpload(e.target.files[0])}
+            />
+          </label>
         </div>
       </section>
 
@@ -220,7 +246,22 @@ Seal: Photoshop copy pasted vector.`;
             <span className="font-sans">{report.summary}</span>
           </div>
 
-        </section>
+          <div className="pt-2 border-t border-stone-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono">
+          <span className="text-[11px] text-stone-400">
+            Or upload a real certificate image/PDF to run live Gemini Vision forensic analysis:
+          </span>
+          <label className="cursor-pointer px-4 py-2 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center space-x-2 transition-all">
+            <Upload className="w-3.5 h-3.5" />
+            <span>UPLOAD CERTIFICATE FOR FORENSIC SCAN</span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && handleCustomUpload(e.target.files[0])}
+            />
+          </label>
+        </div>
+      </section>
       ) : null}
 
     </div>

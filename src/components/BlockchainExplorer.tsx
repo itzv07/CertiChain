@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { getSepoliaBlockNumber, CONTRACT_ADDRESS, isContractConfigured } from '../services/web3Service';
 import { Network, Code, Layers, FileCode, CheckCircle2, Copy, ExternalLink, Zap } from 'lucide-react';
 
 export const BlockchainExplorer: React.FC = () => {
   const { transactions, certificates } = useApp();
   const [selectedContract, setSelectedContract] = useState<'cert' | 'institution' | 'verification' | 'role'>('cert');
   const [copiedContract, setCopiedContract] = useState(false);
+  const [liveSepoliaBlock, setLiveSepoliaBlock] = useState<number | null>(null);
+
+  useEffect(() => {
+    getSepoliaBlockNumber().then((blk) => {
+      if (blk) setLiveSepoliaBlock(blk);
+    });
+  }, []);
 
   const solidityContracts = {
     cert: `// SPDX-License-Identifier: MIT
@@ -134,12 +142,18 @@ contract RoleManager {
 
         <div className="grid grid-cols-2 gap-3 bg-[#050505] p-4 rounded border border-stone-800 text-xs font-mono">
           <div>
-            <p className="editorial-tag text-[9px] text-stone-500 uppercase">LATEST BLOCK</p>
-            <p className="text-xl font-bold text-emerald-400 mt-0.5">#18,492,042</p>
+            <p className="editorial-tag text-[9px] text-stone-500 uppercase">
+              {liveSepoliaBlock ? 'LIVE SEPOLIA BLOCK' : 'LATEST BLOCK'}
+            </p>
+            <p className="text-xl font-bold text-emerald-400 mt-0.5">
+              #{(liveSepoliaBlock || 18492042).toLocaleString()}
+            </p>
           </div>
           <div>
-            <p className="editorial-tag text-[9px] text-stone-500 uppercase">BASE GAS FEE</p>
-            <p className="text-xl font-bold text-stone-100 mt-0.5">21.5 Gwei</p>
+            <p className="editorial-tag text-[9px] text-stone-500 uppercase">CONTRACT STATUS</p>
+            <p className="text-sm font-bold text-stone-100 mt-1">
+              {isContractConfigured() ? `${CONTRACT_ADDRESS.slice(0, 10)}...` : '21.5 Gwei (RPC Ready)'}
+            </p>
           </div>
         </div>
       </section>

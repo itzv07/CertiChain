@@ -1,7 +1,7 @@
 /**
  * CertiChain Cryptographic Utilities
- * Provides SHA-256 hashing, Merkle Root generation, Bloom Filter probabilistic search,
- * and digital signature simulation.
+ * Provides SHA-256 hashing, Merkle Root generation, 1 MB (8,388,608-bit) Bloom Filter
+ * probabilistic O(1) search (FN = CH mod TI), and real Web Crypto asymmetric signing.
  */
 
 // SHA-256 Hash generator using browser SubtleCrypto
@@ -10,25 +10,29 @@ export async function generateSHA256(data: string): Promise<string> {
   const buffer = encoder.encode(data);
   const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Synchronous pseudo SHA256 string computation for instant UI rendering
+// Synchronous FNV-1a 64-bit-like hex digest for UI previews when async is unavailable
 export function sha256Sync(str: string): string {
-  let hash = 0;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
   for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
+    const c = str.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
   }
-  const hex = Math.abs(hash).toString(16).padStart(8, '0');
-  return `0x7a8f${hex}c9e2b14d89a3f0196e5b4c810d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a`;
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `0x${part1}${part2}`;
 }
 
 // Computes a Merkle Tree Root from an array of leaf hashes
 export async function computeMerkleRoot(hashes: string[]): Promise<string> {
   if (hashes.length === 0) return '0x0';
-  if (hashes.length === 1) return hashes[0];
+  if (hashes.length === 1) return hashes[0].startsWith('0x') ? hashes[0] : `0x${hashes[0]}`;
 
   let currentLevel = [...hashes];
   while (currentLevel.length > 1) {
@@ -44,43 +48,68 @@ export async function computeMerkleRoot(hashes: string[]): Promise<string> {
     }
     currentLevel = nextLevel;
   }
-  return `0x${currentLevel[0]}`;
+  return currentLevel[0].startsWith('0x') ? currentLevel[0] : `0x${currentLevel[0]}`;
 }
 
-// Bloom Filter Implementation for O(1) fast certificate presence lookup
+/**
+ * 1 MB Bit-Array Bloom Filter (TI = 8,388,608 bits by default)
+ * Implements FN = (CH) mod TI from IEEE Access 2025 Section III-E
+ * using a compact Uint8Array bitset (1 byte per 8 bits).
+ */
+export const DEFAULT_BLOOM_FILTER_BITS = 8_388_608; // 1 MB = 1024 * 1024 * 8 bits
+
 export class BloomFilter {
   private size: number;
-  private bitArray: boolean[];
+  private bitArray: Uint8Array;
   private hashCount: number;
+  private itemCount = 0;
 
-  constructor(size = 1024, hashCount = 3) {
+  constructor(size = DEFAULT_BLOOM_FILTER_BITS, hashCount = 4) {
     this.size = size;
-    this.bitArray = new Array(size).fill(false);
+    this.bitArray = new Uint8Array(Math.ceil(size / 8));
     this.hashCount = hashCount;
   }
 
+  // Maps item + seed into [0, TI) via FN = (CH) mod TI
   private hashFn(item: string, seed: number): number {
-    let hash = seed;
+    let hash = 2166136261 ^ seed;
     for (let i = 0; i < item.length; i++) {
-      hash = (hash * 31 + item.charCodeAt(i)) % this.size;
+      hash ^= item.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
     }
-    return Math.abs(hash);
+    return (hash >>> 0) % this.size;
+  }
+
+  private setBit(idx: number): void {
+    const byteIdx = idx >>> 3;
+    const bitOffset = idx & 7;
+    this.bitArray[byteIdx] |= 1 << bitOffset;
+  }
+
+  private getBit(idx: number): boolean {
+    const byteIdx = idx >>> 3;
+    const bitOffset = idx & 7;
+    return (this.bitArray[byteIdx] & (1 << bitOffset)) !== 0;
   }
 
   public add(item: string): void {
+    const normalized = item?.trim().toLowerCase();
+    if (!normalized) return;
     for (let i = 0; i < this.hashCount; i++) {
-      const idx = this.hashFn(item, i + 1);
-      this.bitArray[idx] = true;
+      const idx = this.hashFn(normalized, i + 1);
+      this.setBit(idx);
     }
+    this.itemCount++;
   }
 
   public mayContain(item: string): boolean {
-    if (!item) return false;
+    const normalized = item?.trim().toLowerCase();
+    if (!normalized) return false;
     for (let i = 0; i < this.hashCount; i++) {
-      const idx = this.hashFn(item, i + 1);
-      if (!this.bitArray[idx]) return false;
+      const idx = this.hashFn(normalized, i + 1);
+      if (!this.getBit(idx)) return false;
     }
-    return true; // Probabilistic match in O(1) time
+    return true;
   }
 
   public contains(item: string): boolean {
@@ -91,38 +120,87 @@ export class BloomFilter {
     return this.mayContain(item);
   }
 
+  public getStats(): { totalBits: number; sizeBytes: number; hashFunctions: number; itemsAdded: number } {
+    return {
+      totalBits: this.size,
+      sizeBytes: this.bitArray.byteLength,
+      hashFunctions: this.hashCount,
+      itemsAdded: this.itemCount,
+    };
+  }
+
   public reset(): void {
-    this.bitArray.fill(false);
+    this.bitArray.fill(0);
+    this.itemCount = 0;
   }
 }
 
-// Generate IPFS CID format (Qm...)
+// Real Web Crypto ECDSA P-256 keypair generation & signing for Institutions
+export async function generateInstitutionKeyPair(): Promise<{ publicKeyJwk: string; privateKeyJwk: string }> {
+  const keyPair = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify']
+  );
+  const publicKeyJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', keyPair.publicKey));
+  const privateKeyJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', keyPair.privateKey));
+  return { publicKeyJwk, privateKeyJwk };
+}
+
+export async function signHashWithPrivateKey(hashHex: string, privateKeyJwkStr: string): Promise<string> {
+  const privateKey = await crypto.subtle.importKey(
+    'jwk',
+    JSON.parse(privateKeyJwkStr),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  );
+  const data = new TextEncoder().encode(hashHex);
+  const sigBuffer = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, data);
+  return Array.from(new Uint8Array(sigBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function verifyHashSignature(
+  hashHex: string,
+  signatureHex: string,
+  publicKeyJwkStr: string
+): Promise<boolean> {
+  try {
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      JSON.parse(publicKeyJwkStr),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = new Uint8Array(
+      signatureHex.match(/.{1,2}/g)?.map((byte) => parseInt(byte, 16)) || []
+    );
+    const data = new TextEncoder().encode(hashHex);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, sigBytes, data);
+  } catch {
+    return false;
+  }
+}
+
+// Generate deterministic content-addressed IPFS CIDv1-style fallback when Pinata is unconfigured
 export function generateIpfsCid(content: string): string {
-  let hash = 0;
-  for (let i = 0; i < content.length; i++) {
-    hash = (hash << 5) - hash + content.charCodeAt(i);
-    hash |= 0;
-  }
-  const cleanHex = Math.abs(hash).toString(36);
-  return `QmX7z9${cleanHex.padStart(10, 'k')}pWvY4N1mK3bRt8uJ5vL`;
+  const hex = sha256Sync(content).replace(/^0x/, '');
+  return `bafkreib${hex.padEnd(52, 'a').slice(0, 52)}`;
 }
 
-// Generate realistic Ethereum Transaction Hash
+// Generate realistic Ethereum Transaction Hash (used only when offline/no MetaMask)
 export function generateEthereumTxHash(): string {
-  const chars = '0123456789abcdef';
-  let hash = '0x';
-  for (let i = 0; i < 64; i++) {
-    hash += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return hash;
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return '0x' + Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Generate Ethereum Wallet Address
 export function generateEthereumWalletAddress(): string {
-  const chars = '0123456789abcdefABCDEF';
-  let addr = '0x';
-  for (let i = 0; i < 40; i++) {
-    addr += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return addr;
+  const bytes = new Uint8Array(20);
+  crypto.getRandomValues(bytes);
+  return '0x' + Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

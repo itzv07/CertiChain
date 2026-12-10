@@ -1,8 +1,671 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: users
+    // Document ID: userId (recommended: Firebase Auth UID)
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars)
+    //   - name: string (required, 1..120 chars)
+    //   - email: string (required, valid email, <= 254 chars, immutable for non-admin)
+    //   - role: string (required, in ['STUDENT','INSTITUTION','COMPANY','PUBLIC_VERIFIER','ADMIN'])
+    //   - accountStatus: string (required, in ['PENDING_INSTITUTE_APPROVAL','PENDING_NETWORK_APPROVAL','PENDING_ADMIN_APPROVAL','APPROVED','REJECTED'])
+    //   - walletAddress: string (required, 1..128 chars)
+    //   - isAuthorized: bool (required)
+    //   - institutionId, institutionName, registerNumber, degree, department, cgpa, yearOfPassing: string (optional, bounded)
+    //   - companyId, companyName, companyRegNo, industry: string (optional, bounded)
+    //   - accreditationNo, category, avatarUrl, lastVerificationTimestamp, createdAt: string (optional, bounded)
+    //   - weeklyVerificationCount: number (optional, >= 0 && <= 10000)
+    //
+    // Collection: institutions
+    // Document ID: institutionId
+    // Fields:
+    //   - id, name, code, category, email, walletAddress, status, votesFor, votesAgainst,
+    //     totalVoters, votedBy (list <= 500), accreditationNo, joinedDate,
+    //     certificatesIssuedCount, logoUrl, publicKey, createdByUserId
+    //
+    // Collection: certificates (Immutable Ledger - No Deletes)
+    // Document ID: certificateId
+    // Fields:
+    //   - id, referenceKey, studentId, studentName, registerNumber, studentWallet,
+    //     institutionId, institutionName, degree, department, cgpa, issueDate,
+    //     expirationDate, certificateType, sha256Hash, merkleRoot, ipfsCid, txHash,
+    //     blockNumber, gasSpentGwei, status, verificationCount, lastVerifiedAt,
+    //     qrCodeUrl, digitalSignature, issuerPublicKey, signatureAlgorithm,
+    //     replacesCertificateId, replacedByCertificateId, revocationReason, isOnChainVerified
+    //
+    // Collection: correctionRequests
+    // Document ID: requestId
+    // Fields:
+    //   - id, certificateId, referenceKey, studentId, studentName, registerNumber,
+    //     institutionId, reason, requestedChanges (map), status, createdAt,
+    //     resolvedAt, replacementCertificateId, replacementReferenceKey
+    //
+    // Collection: verificationLogs (Immutable Ledger - No Updates/Deletes)
+    // Document ID: logId
+    // Fields:
+    //   - id, certificateId, referenceKey, verifierName, verifierRole, timestamp,
+    //     status, method, ipAddress, gasCostEth
+    //
+    // Collection: auditLogs (Immutable Ledger - No Updates/Deletes)
+    // Document ID: logId
+    // Fields:
+    //   - id, actor, role, action, details, timestamp, txHash, category
+    //
+    // Collection: transactions (Immutable Ledger - No Updates/Deletes)
+    // Document ID: txHash
+    // Fields:
+    //   - id (optional), txHash, blockNumber, from, to, contractMethod, gasUsed,
+    //     gasPriceGwei, timestamp, status, payloadSummary
+    //
+    // Collection: applications
+    // Document ID: applicationId
+    // Fields:
+    //   - id, studentId, studentName, registerNumber, companyId, companyName,
+    //     jobPosition, certificateId, referenceKey, sha256Hash, appliedDate,
+    //     status, verificationResult, notes
+    //
+    // Collection: notifications
+    // Document ID: notificationId
+    // Fields:
+    //   - id, title, message, type, timestamp, read
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isEmailOwner(email) {
+      return isAuthenticated() &&
+             request.auth.token.email is string &&
+             email is string &&
+             request.auth.token.email.lower() == email.lower();
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             (url.matches("^https://.*") || url.matches("^http://.*") || url.matches("^data:image/.*"));
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 10 &&
+             dateStr.size() <= 64 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}.*");
+    }
+
+    // ===============================================================
+    // RBAC & Authority Helpers (Trusted Auth + User Profile Lookup)
+    // ===============================================================
+
+    function hasUserProfile() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'ADMIN' ||
+        (hasUserProfile() &&
+         getUserData().role == 'ADMIN' &&
+         getUserData().accountStatus == 'APPROVED')
+      );
+    }
+
+    function isApprovedInstitution() {
+      return isAuthenticated() && (
+        (request.auth.token.role == 'INSTITUTION' &&
+         request.auth.token.accountStatus == 'APPROVED') ||
+        (hasUserProfile() &&
+         getUserData().role == 'INSTITUTION' &&
+         getUserData().accountStatus == 'APPROVED' &&
+         getUserData().isAuthorized == true)
+      );
+    }
+
+    function isStudent() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'STUDENT' ||
+        (hasUserProfile() && getUserData().role == 'STUDENT')
+      );
+    }
+
+    function isApprovedCompany() {
+      return isAuthenticated() && (
+        (request.auth.token.role == 'COMPANY' &&
+         request.auth.token.accountStatus == 'APPROVED') ||
+        (hasUserProfile() &&
+         getUserData().role == 'COMPANY' &&
+         getUserData().accountStatus == 'APPROVED' &&
+         getUserData().isAuthorized == true)
+      );
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      let allowedFields = [
+        'id', 'name', 'email', 'role', 'accountStatus', 'walletAddress',
+        'institutionId', 'institutionName', 'registerNumber', 'degree',
+        'department', 'cgpa', 'yearOfPassing', 'companyId', 'companyName',
+        'companyRegNo', 'industry', 'accreditationNo', 'category',
+        'avatarUrl', 'isAuthorized', 'weeklyVerificationCount',
+        'lastVerificationTimestamp', 'createdAt'
+      ];
+      let validRoles = ['STUDENT', 'INSTITUTION', 'COMPANY', 'PUBLIC_VERIFIER', 'ADMIN'];
+      let validStatuses = [
+        'PENDING_INSTITUTE_APPROVAL', 'PENDING_NETWORK_APPROVAL',
+        'PENDING_ADMIN_APPROVAL', 'APPROVED', 'REJECTED'
+      ];
+      let validCategories = ['University', 'College', 'Certification Body', 'Government Authority'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'name', 'email', 'role', 'accountStatus', 'walletAddress', 'isAuthorized']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('name', 1, 120) &&
+             isValidEmail(data.email) &&
+             data.role in validRoles &&
+             data.accountStatus in validStatuses &&
+             validStringLength('walletAddress', 1, 128) &&
+             data.isAuthorized is bool &&
+             isValidOptionalString('institutionId', 1, 128) &&
+             isValidOptionalString('institutionName', 1, 200) &&
+             isValidOptionalString('registerNumber', 1, 64) &&
+             isValidOptionalString('degree', 1, 120) &&
+             isValidOptionalString('department', 1, 120) &&
+             isValidOptionalString('cgpa', 1, 32) &&
+             isValidOptionalString('yearOfPassing', 1, 16) &&
+             isValidOptionalString('companyId', 1, 128) &&
+             isValidOptionalString('companyName', 1, 200) &&
+             isValidOptionalString('companyRegNo', 1, 64) &&
+             isValidOptionalString('industry', 1, 120) &&
+             isValidOptionalString('accreditationNo', 1, 128) &&
+             (!('category' in data) || data.category == null || data.category in validCategories) &&
+             (!('avatarUrl' in data) || data.avatarUrl == null || isValidUrl(data.avatarUrl)) &&
+             (!('weeklyVerificationCount' in data) || data.weeklyVerificationCount == null ||
+              (data.weeklyVerificationCount is number && data.weeklyVerificationCount >= 0 && data.weeklyVerificationCount <= 10000)) &&
+             isValidOptionalString('lastVerificationTimestamp', 1, 64) &&
+             isValidOptionalString('createdAt', 1, 64);
+    }
+
+    function isValidInstitution(data) {
+      let allowedFields = [
+        'id', 'name', 'code', 'category', 'email', 'walletAddress', 'status',
+        'votesFor', 'votesAgainst', 'totalVoters', 'votedBy', 'accreditationNo',
+        'joinedDate', 'certificatesIssuedCount', 'logoUrl', 'publicKey', 'createdByUserId'
+      ];
+      let validCategories = ['University', 'College', 'Certification Body', 'Government Authority'];
+      let validStatuses = ['PENDING', 'REVIEW', 'VERIFIED', 'REJECTED'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'name', 'code', 'category', 'email', 'walletAddress', 'status', 'votesFor', 'votesAgainst', 'totalVoters', 'accreditationNo', 'joinedDate', 'certificatesIssuedCount']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('name', 1, 200) &&
+             validStringLength('code', 1, 64) &&
+             data.category in validCategories &&
+             isValidEmail(data.email) &&
+             validStringLength('walletAddress', 1, 128) &&
+             data.status in validStatuses &&
+             data.votesFor is int && data.votesFor >= 0 && data.votesFor <= 100000 &&
+             data.votesAgainst is int && data.votesAgainst >= 0 && data.votesAgainst <= 100000 &&
+             data.totalVoters is int && data.totalVoters >= 0 && data.totalVoters <= 100000 &&
+             (!('votedBy' in data) || (isValidList(data.votedBy, 500))) &&
+             validStringLength('accreditationNo', 1, 128) &&
+             validStringLength('joinedDate', 1, 64) &&
+             data.certificatesIssuedCount is int && data.certificatesIssuedCount >= 0 && data.certificatesIssuedCount <= 10000000 &&
+             (!('logoUrl' in data) || data.logoUrl == null || isValidUrl(data.logoUrl)) &&
+             isValidOptionalString('publicKey', 1, 4096) &&
+             isValidOptionalString('createdByUserId', 1, 128);
+    }
+
+    function isValidCertificate(data) {
+      let allowedFields = [
+        'id', 'referenceKey', 'studentId', 'studentName', 'registerNumber', 'studentWallet',
+        'institutionId', 'institutionName', 'degree', 'department', 'cgpa', 'issueDate',
+        'expirationDate', 'certificateType', 'sha256Hash', 'merkleRoot', 'ipfsCid', 'txHash',
+        'blockNumber', 'gasSpentGwei', 'status', 'verificationCount', 'lastVerifiedAt',
+        'qrCodeUrl', 'digitalSignature', 'issuerPublicKey', 'signatureAlgorithm',
+        'replacesCertificateId', 'replacedByCertificateId', 'revocationReason', 'isOnChainVerified'
+      ];
+      let validTypes = ['Degree', 'Diploma', 'Transcript', 'Professional Certification'];
+      let validStatuses = ['VERIFIED', 'REVOKED', 'EXPIRED', 'FLAGGED_FRAUD'];
+      let validAlgs = ['ECDSA_SECP256K1', 'RSA_PSS_SHA256', 'ECDSA_P256_SHA256'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'referenceKey', 'studentName', 'registerNumber', 'institutionId', 'institutionName', 'degree', 'department', 'cgpa', 'issueDate', 'certificateType', 'sha256Hash', 'merkleRoot', 'ipfsCid', 'txHash', 'blockNumber', 'gasSpentGwei', 'status', 'verificationCount', 'digitalSignature']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('referenceKey', 1, 64) &&
+             isValidOptionalString('studentId', 1, 128) &&
+             validStringLength('studentName', 1, 120) &&
+             validStringLength('registerNumber', 1, 64) &&
+             isValidOptionalString('studentWallet', 1, 128) &&
+             validStringLength('institutionId', 1, 128) &&
+             validStringLength('institutionName', 1, 200) &&
+             validStringLength('degree', 1, 120) &&
+             validStringLength('department', 1, 120) &&
+             validStringLength('cgpa', 1, 32) &&
+             validStringLength('issueDate', 1, 64) &&
+             isValidOptionalString('expirationDate', 1, 64) &&
+             data.certificateType in validTypes &&
+             validStringLength('sha256Hash', 1, 128) &&
+             validStringLength('merkleRoot', 1, 128) &&
+             validStringLength('ipfsCid', 1, 256) &&
+             validStringLength('txHash', 1, 128) &&
+             data.blockNumber is number && data.blockNumber >= 0 &&
+             data.gasSpentGwei is number && data.gasSpentGwei >= 0 &&
+             data.status in validStatuses &&
+             data.verificationCount is int && data.verificationCount >= 0 && data.verificationCount <= 100000000 &&
+             isValidOptionalString('lastVerifiedAt', 1, 64) &&
+             (!('qrCodeUrl' in data) || data.qrCodeUrl == null || isValidUrl(data.qrCodeUrl)) &&
+             validStringLength('digitalSignature', 1, 4096) &&
+             isValidOptionalString('issuerPublicKey', 1, 4096) &&
+             (!('signatureAlgorithm' in data) || data.signatureAlgorithm == null || data.signatureAlgorithm in validAlgs) &&
+             isValidOptionalString('replacesCertificateId', 1, 128) &&
+             isValidOptionalString('replacedByCertificateId', 1, 128) &&
+             isValidOptionalString('revocationReason', 1, 500) &&
+             (!('isOnChainVerified' in data) || data.isOnChainVerified == null || data.isOnChainVerified is bool);
+    }
+
+    function isValidCorrectionRequest(data) {
+      let allowedFields = [
+        'id', 'certificateId', 'referenceKey', 'studentId', 'studentName',
+        'registerNumber', 'institutionId', 'reason', 'requestedChanges',
+        'status', 'createdAt', 'resolvedAt', 'replacementCertificateId',
+        'replacementReferenceKey'
+      ];
+      let allowedChangeKeys = ['studentName', 'degree', 'department', 'cgpa', 'issueDate'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'certificateId', 'referenceKey', 'studentId', 'studentName', 'registerNumber', 'institutionId', 'reason', 'requestedChanges', 'status', 'createdAt']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('certificateId', 1, 128) &&
+             validStringLength('referenceKey', 1, 64) &&
+             validStringLength('studentId', 1, 128) &&
+             validStringLength('studentName', 1, 120) &&
+             validStringLength('registerNumber', 1, 64) &&
+             validStringLength('institutionId', 1, 128) &&
+             validStringLength('reason', 1, 1000) &&
+             data.requestedChanges is map &&
+             data.requestedChanges.keys().hasOnly(allowedChangeKeys) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             isValidDateString(data.createdAt) &&
+             isValidOptionalString('resolvedAt', 1, 64) &&
+             isValidOptionalString('replacementCertificateId', 1, 128) &&
+             isValidOptionalString('replacementReferenceKey', 1, 64);
+    }
+
+    function isValidVerificationLog(data) {
+      let allowedFields = [
+        'id', 'certificateId', 'referenceKey', 'verifierName', 'verifierRole',
+        'timestamp', 'status', 'method', 'ipAddress', 'gasCostEth'
+      ];
+      let validRoles = ['STUDENT', 'INSTITUTION', 'COMPANY', 'PUBLIC_VERIFIER', 'ADMIN'];
+      let validStatuses = ['VALID_MATCH', 'TAMPERED', 'REVOKED', 'NOT_FOUND'];
+      let validMethods = ['BLOOM_FILTER_O1', 'BLOCKCHAIN_MASTER_LOOKUP', 'AI_OCR_SCAN'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'certificateId', 'referenceKey', 'verifierName', 'verifierRole', 'timestamp', 'status', 'method']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('certificateId', 1, 128) &&
+             validStringLength('referenceKey', 1, 128) &&
+             validStringLength('verifierName', 1, 120) &&
+             data.verifierRole in validRoles &&
+             isValidDateString(data.timestamp) &&
+             data.status in validStatuses &&
+             data.method in validMethods &&
+             isValidOptionalString('ipAddress', 1, 64) &&
+             (!('gasCostEth' in data) || data.gasCostEth == null || (data.gasCostEth is number && data.gasCostEth >= 0));
+    }
+
+    function isValidAuditLog(data) {
+      let allowedFields = ['id', 'actor', 'role', 'action', 'details', 'timestamp', 'txHash', 'category'];
+      let validRoles = ['STUDENT', 'INSTITUTION', 'COMPANY', 'PUBLIC_VERIFIER', 'ADMIN'];
+      let validCategories = ['ISSUANCE', 'GOVERNANCE', 'VERIFICATION', 'SECURITY', 'AUTHENTICATION'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'actor', 'role', 'action', 'details', 'timestamp', 'category']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('actor', 1, 120) &&
+             data.role in validRoles &&
+             validStringLength('action', 1, 120) &&
+             validStringLength('details', 1, 1000) &&
+             isValidDateString(data.timestamp) &&
+             isValidOptionalString('txHash', 1, 128) &&
+             data.category in validCategories;
+    }
+
+    function isValidTransaction(data) {
+      let allowedFields = [
+        'id', 'txHash', 'blockNumber', 'from', 'to', 'contractMethod',
+        'gasUsed', 'gasPriceGwei', 'timestamp', 'status', 'payloadSummary'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['txHash', 'blockNumber', 'from', 'to', 'contractMethod', 'gasUsed', 'gasPriceGwei', 'timestamp', 'status', 'payloadSummary']) &&
+             isValidOptionalString('id', 1, 128) &&
+             validStringLength('txHash', 1, 128) &&
+             data.blockNumber is number && data.blockNumber >= 0 &&
+             validStringLength('from', 1, 128) &&
+             validStringLength('to', 1, 128) &&
+             validStringLength('contractMethod', 1, 256) &&
+             data.gasUsed is number && data.gasUsed >= 0 &&
+             data.gasPriceGwei is number && data.gasPriceGwei >= 0 &&
+             isValidDateString(data.timestamp) &&
+             data.status in ['CONFIRMED', 'PENDING', 'FAILED'] &&
+             validStringLength('payloadSummary', 1, 500);
+    }
+
+    function isValidApplication(data) {
+      let allowedFields = [
+        'id', 'studentId', 'studentName', 'registerNumber', 'companyId', 'companyName',
+        'jobPosition', 'certificateId', 'referenceKey', 'sha256Hash', 'appliedDate',
+        'status', 'verificationResult', 'notes'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'studentId', 'studentName', 'registerNumber', 'companyId', 'companyName', 'jobPosition', 'certificateId', 'referenceKey', 'sha256Hash', 'appliedDate', 'status']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('studentId', 1, 128) &&
+             validStringLength('studentName', 1, 120) &&
+             validStringLength('registerNumber', 1, 64) &&
+             validStringLength('companyId', 1, 128) &&
+             validStringLength('companyName', 1, 200) &&
+             validStringLength('jobPosition', 1, 150) &&
+             validStringLength('certificateId', 1, 128) &&
+             validStringLength('referenceKey', 1, 64) &&
+             validStringLength('sha256Hash', 1, 128) &&
+             isValidDateString(data.appliedDate) &&
+             data.status in ['APPLIED', 'VERIFIED', 'REJECTED', 'SHORTLISTED'] &&
+             (!('verificationResult' in data) || data.verificationResult == null || data.verificationResult in ['VALID CERTIFICATE', 'TAMPERED', 'PENDING']) &&
+             isValidOptionalString('notes', 1, 1000);
+    }
+
+    function isValidNotification(data) {
+      let allowedFields = ['id', 'title', 'message', 'type', 'timestamp', 'read'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(['id', 'title', 'message', 'type', 'timestamp', 'read']) &&
+             validStringLength('id', 1, 128) &&
+             validStringLength('title', 1, 200) &&
+             validStringLength('message', 1, 1000) &&
+             data.type in ['INFO', 'SUCCESS', 'WARNING', 'ALERT'] &&
+             isValidDateString(data.timestamp) &&
+             data.read is bool;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: Strict PII protection. Only owner, email-matched owner, or Admin can read.
+    // Approved Institutions may read students affiliated with their institution.
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (
+        isOwner(userId) ||
+        isEmailOwner(resource.data.email) ||
+        isAdmin() ||
+        (isApprovedInstitution() &&
+         resource.data.role == 'STUDENT' &&
+         resource.data.institutionId == getUserData().institutionId)
+      );
+
+      allow create: if isAuthenticated() &&
+                       isValidUser(request.resource.data) && (
+        isAdmin() ||
+        ((isOwner(userId) || isEmailOwner(request.resource.data.email)) &&
+         request.resource.data.role != 'ADMIN' &&
+         (
+           (request.resource.data.role == 'PUBLIC_VERIFIER' &&
+            request.resource.data.accountStatus == 'APPROVED' &&
+            request.resource.data.isAuthorized == true) ||
+           (request.resource.data.role == 'STUDENT' &&
+            request.resource.data.accountStatus == 'PENDING_INSTITUTE_APPROVAL' &&
+            request.resource.data.isAuthorized == false) ||
+           (request.resource.data.role == 'INSTITUTION' &&
+            request.resource.data.accountStatus == 'PENDING_NETWORK_APPROVAL' &&
+            request.resource.data.isAuthorized == false) ||
+           (request.resource.data.role == 'COMPANY' &&
+            request.resource.data.accountStatus == 'PENDING_ADMIN_APPROVAL' &&
+            request.resource.data.isAuthorized == false)
+         ))
+      );
+
+      allow update: if isAuthenticated() &&
+                       isValidUser(request.resource.data) && (
+        isAdmin() ||
+        (isApprovedInstitution() &&
+         resource.data.role == 'STUDENT' &&
+         resource.data.institutionId == getUserData().institutionId &&
+         request.resource.data.role == 'STUDENT' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus', 'isAuthorized']) &&
+         request.resource.data.accountStatus in ['APPROVED', 'REJECTED']) ||
+        ((isOwner(userId) || isEmailOwner(resource.data.email)) &&
+         areImmutableFieldsUnchanged(['id', 'email', 'role', 'accountStatus', 'isAuthorized', 'institutionId', 'companyId', 'createdAt']))
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Institutions: Publicly readable for public verification; authenticated onboarding & peer voting.
+    match /institutions/{institutionId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+                       isValidInstitution(request.resource.data) && (
+        isAdmin() ||
+        (request.resource.data.status == 'PENDING' &&
+         request.resource.data.votesFor == 0 &&
+         request.resource.data.votesAgainst == 0 &&
+         (!('votedBy' in request.resource.data) || request.resource.data.votedBy.size() == 0) &&
+         (!('createdByUserId' in request.resource.data) || request.resource.data.createdByUserId == request.auth.uid))
+      );
+
+      allow update: if isAuthenticated() &&
+                       isValidInstitution(request.resource.data) && (
+        isAdmin() ||
+        (isApprovedInstitution() &&
+         getUserData().institutionId == institutionId &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicKey', 'logoUrl', 'certificatesIssuedCount'])) ||
+        (isApprovedInstitution() &&
+         resource.data.status in ['PENDING', 'REVIEW'] &&
+         areImmutableFieldsUnchanged(['id', 'name', 'code', 'category', 'email', 'walletAddress', 'accreditationNo', 'joinedDate', 'totalVoters', 'certificatesIssuedCount', 'logoUrl', 'publicKey', 'createdByUserId']) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votesFor', 'votesAgainst', 'votedBy', 'status']) &&
+         !('votedBy' in resource.data && getUserData().institutionId in resource.data.votedBy) &&
+         (request.resource.data.votesFor + request.resource.data.votesAgainst) == (resource.data.votesFor + resource.data.votesAgainst + 1))
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Certificates: Publicly readable for public verification; issuance/revocation/correction
+    // restricted to APPROVED INSTITUTION or ADMIN. Immutable ledger (no deletes).
+    match /certificates/{certificateId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+                       isValidCertificate(request.resource.data) && (
+        isAdmin() ||
+        (isApprovedInstitution() &&
+         request.resource.data.institutionId == getUserData().institutionId &&
+         request.resource.data.status == 'VERIFIED' &&
+         request.resource.data.verificationCount == 0)
+      );
+
+      allow update: if isAuthenticated() &&
+                       isValidCertificate(request.resource.data) && (
+        isAdmin() ||
+        (isApprovedInstitution() &&
+         resource.data.institutionId == getUserData().institutionId &&
+         areImmutableFieldsUnchanged(['id', 'referenceKey', 'sha256Hash', 'merkleRoot', 'ipfsCid', 'txHash', 'blockNumber', 'gasSpentGwei', 'institutionId', 'institutionName', 'studentId', 'studentName', 'registerNumber', 'degree', 'department', 'cgpa', 'issueDate', 'certificateType', 'digitalSignature']) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revocationReason', 'replacesCertificateId', 'replacedByCertificateId', 'isOnChainVerified'])) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationCount', 'lastVerifiedAt']) &&
+         request.resource.data.verificationCount == resource.data.verificationCount + 1)
+      );
+
+      allow delete: if false;
+    }
+
+    // Correction Requests: Created by authenticated STUDENT users; updated by APPROVED INSTITUTION or ADMIN.
+    match /correctionRequests/{requestId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.studentId == request.auth.uid ||
+        (isApprovedInstitution() && resource.data.institutionId == getUserData().institutionId)
+      );
+
+      allow create: if isAuthenticated() &&
+                       isStudent() &&
+                       isValidCorrectionRequest(request.resource.data) &&
+                       request.resource.data.studentId == request.auth.uid &&
+                       request.resource.data.status == 'PENDING';
+
+      allow update: if isAuthenticated() &&
+                       isValidCorrectionRequest(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['id', 'certificateId', 'referenceKey', 'studentId', 'studentName', 'registerNumber', 'institutionId', 'reason', 'requestedChanges', 'createdAt']) &&
+                       resource.data.status == 'PENDING' &&
+                       request.resource.data.status in ['APPROVED', 'REJECTED'] && (
+        isAdmin() ||
+        (isApprovedInstitution() && resource.data.institutionId == getUserData().institutionId)
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Verification Logs: Immutable ledger. Authenticated users can create; no updates or deletes.
+    match /verificationLogs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidVerificationLog(request.resource.data);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Audit Logs: Immutable ledger. Authenticated users can read/create; no updates or deletes.
+    match /auditLogs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidAuditLog(request.resource.data);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Blockchain Transactions: Immutable ledger. Authenticated users can read;
+    // Approved Institution or Admin can create; no updates or deletes.
+    match /transactions/{txHash} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidTransaction(request.resource.data) &&
+                       (isAdmin() || isApprovedInstitution());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Candidate Applications: Created by owning student; updated by target approved company or Admin.
+    match /applications/{appId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.studentId == request.auth.uid ||
+        (isApprovedCompany() && resource.data.companyId == getUserData().companyId)
+      );
+
+      allow create: if isAuthenticated() &&
+                       isValidApplication(request.resource.data) &&
+                       request.resource.data.studentId == request.auth.uid &&
+                       request.resource.data.status == 'APPLIED';
+
+      allow update: if isAuthenticated() &&
+                       isValidApplication(request.resource.data) && (
+        isAdmin() ||
+        (isApprovedCompany() &&
+         resource.data.companyId == getUserData().companyId &&
+         areImmutableFieldsUnchanged(['id', 'studentId', 'studentName', 'registerNumber', 'companyId', 'companyName', 'jobPosition', 'certificateId', 'referenceKey', 'sha256Hash', 'appliedDate']) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verificationResult', 'notes']))
+      );
+
+      allow delete: if isAdmin() ||
+                       (isAuthenticated() && resource.data.studentId == request.auth.uid && resource.data.status == 'APPLIED');
+    }
+
+    // Notifications: Authenticated read/create; read-flag update or Admin management.
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidNotification(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       isValidNotification(request.resource.data) && (
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Default Deny
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
